@@ -6,7 +6,7 @@ import { formatMonthYear, formatWeekdayDate } from "../../src/calc/dates";
 import type { ShiftRecord } from "../../src/domain/types";
 import { listShifts } from "../../src/repo/repository";
 import { useApp } from "../../src/state/AppState";
-import { Muted, Screen } from "../../src/ui/components";
+import { Muted, Screen, Title } from "../../src/ui/components";
 import { useTheme } from "../../src/ui/theme";
 import { Text } from "../../src/ui/text";
 
@@ -36,6 +36,9 @@ export default function History() {
 
   return (
     <Screen scroll={false} tipJar>
+      <View style={{ paddingHorizontal: 20, paddingTop: 20 }}>
+        <Title>History</Title>
+      </View>
       <SectionList
         sections={sections}
         keyExtractor={(item) => item.id}

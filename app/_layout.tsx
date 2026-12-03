@@ -2,7 +2,7 @@ import "react-native-gesture-handler";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { Text } from "../src/ui/text";
 import { AppProvider, useApp } from "../src/state/AppState";
 import { ReviewPrompt } from "../src/ui/ReviewPrompt";
@@ -25,7 +25,7 @@ function Gate() {
   return (
     <ThemeProvider>
       <TourProvider>
-        <TourDemoProvider>{bootError ? <BootError message={bootError} /> : ready ? <Navigation /> : <BootError message="Opening your shifts…" />}</TourDemoProvider>
+        <TourDemoProvider>{bootError ? <BootError message={bootError} /> : ready ? <Navigation /> : <BootLoading />}</TourDemoProvider>
       </TourProvider>
     </ThemeProvider>
   );
@@ -72,6 +72,17 @@ function Navigation() {
         <Stack.Screen name="pro" options={{ title: "Pro" }} />
       </Stack>
     </>
+  );
+}
+
+/** Shown while the on-device store opens, so first paint is never a blank page. */
+function BootLoading() {
+  const { palette } = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: palette.bg, alignItems: "center", justifyContent: "center", padding: 24, gap: 16 }}>
+      <ActivityIndicator size="large" color={palette.accent} accessibilityLabel="Loading" />
+      <Text style={{ color: palette.text, fontSize: 18, textAlign: "center" }}>Opening your shifts…</Text>
+    </View>
   );
 }
 

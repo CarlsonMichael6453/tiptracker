@@ -9,10 +9,13 @@ export function ProfileSetup({
   submitLabel,
   onSubmit,
   withHeader = false,
+  onSkip,
 }: {
   submitLabel: string;
   onSubmit: (value: { name: string; wageCents: number; weekStartsOn: number; usualRoleName: string }) => Promise<void>;
   withHeader?: boolean;
+  /** Optional escape hatch: look around the app before setting up a profile. */
+  onSkip?: () => void | Promise<void>;
 }) {
   const { palette } = useTheme();
   const [name, setName] = useState(EMPTY_INTRO.name);
@@ -57,6 +60,12 @@ export function ProfileSetup({
       <Field label="Hourly wage" value={wage} onChangeText={setWage} hint="Optional, you can add this later." />
       <ErrorList errors={errors} />
       <Button label={busy ? "Saving…" : submitLabel} onPress={() => void submit()} disabled={busy} />
+      {onSkip ? <Button label="Look around first" kind="secondary" onPress={() => void onSkip()} disabled={busy} /> : null}
+      {onSkip ? (
+        <Text style={{ color: palette.faint, fontSize: 13, lineHeight: 18 }}>
+          No name or wage needed to look around. You can set up your profile later from Settings.
+        </Text>
+      ) : null}
     </Screen>
   );
 }

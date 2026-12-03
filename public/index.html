@@ -5,11 +5,11 @@
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
     <title>%WEB_TITLE%</title>
-    <meta name="application-name" content="Tip Tracker" />
+    <meta name="application-name" content="Apron Pocket" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Tip Tracker" />
+    <meta name="apple-mobile-web-app-title" content="Apron Pocket" />
     <link rel="manifest" href="/tiptracker/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/tiptracker/icon.png" />
     <script>
@@ -53,11 +53,33 @@
       }
       body {
         overflow: hidden;
+        background-color: #f3eee4;
       }
       #root {
         display: flex;
         height: 100%;
         flex: 1;
+      }
+      /* First-paint placeholder: shown only until the app mounts into #root. */
+      #root:empty::after {
+        content: "Opening your shifts…";
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        width: 100%;
+        color: #1c1e17;
+        font-family: system-ui, -apple-system, sans-serif;
+        font-size: 18px;
+      }
+      /* Same two palettes the app uses for "system": cream for light, dark olive for dark. */
+      @media (prefers-color-scheme: dark) {
+        body {
+          background-color: #12140f;
+        }
+        #root:empty::after {
+          color: #f4f1e6;
+        }
       }
     </style>
   </head>

@@ -148,7 +148,7 @@ describe("JSON backup parse", () => {
     expect(parseBackup("").ok).toBe(false);
     const invalid = parseBackup("{");
     expect(invalid.ok).toBe(false);
-    if (!invalid.ok) expect(invalid.error).toMatch(/not a Tip Tracker backup/i);
+    if (!invalid.ok) expect(invalid.error).toMatch(/not an Apron Pocket backup/i);
     expect(parseBackup('{"hello":"world"}').ok).toBe(false);
     expect(parseBackup("date,role,start\n2026-11-20,Server,5:00pm").ok).toBe(false);
   });
@@ -170,7 +170,7 @@ describe("JSON backup parse", () => {
   });
 
   test("names a backup file with the local date", () => {
-    expect(backupFilename(new Date(2026, 10, 25))).toBe("tip-tracker-backup-2026-11-25.json");
+    expect(backupFilename(new Date(2026, 10, 25))).toBe("apron-pocket-backup-2026-11-25.json");
   });
 });
 

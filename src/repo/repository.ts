@@ -145,6 +145,7 @@ export async function deleteAllData(db: AppDatabase): Promise<void> {
     await db.runAsync("DELETE FROM app_kv WHERE key = ?", "review_last_asked");
     await db.runAsync("DELETE FROM app_kv WHERE key = ?", "review_ask_count");
     await db.runAsync("DELETE FROM app_kv WHERE key = ?", "welcome_seen");
+    await db.runAsync("DELETE FROM app_kv WHERE key = ?", "guest_browsing");
   });
 }
 

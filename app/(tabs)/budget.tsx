@@ -77,7 +77,15 @@ export default function BudgetScreen() {
   const ledger = demo.active && demo.budget ? demo.budget : storedLedger;
   const shifts = demo.active ? demo.shifts : storedShifts;
   const goals = demo.active ? [] : storedGoals;
-  if (!activeProfile || !ledger) return null;
+  if (!activeProfile || !ledger)
+    return (
+      <Screen tipJar>
+        <Title>Budget</Title>
+        <Card>
+          <Muted>{activeProfile ? "Loading your budget…" : "No budget yet. Set up your profile first, then bills and safe-to-spend will show up here."}</Muted>
+        </Card>
+      </Screen>
+    );
 
   const today = todayCivil();
   const period = weekRange(today, activeProfile.weekStartsOn);
@@ -180,6 +188,7 @@ export default function BudgetScreen() {
         {pro ? (
           <View style={{ gap: 8 }}>
             <ProBadge label="Pro · Safe to spend this week" />
+            <Muted>Safe to spend is a Pro feature, unlocked while testing. It takes this week's bills, tax jar, goal set-asides, and envelopes out of your income.</Muted>
             <Text style={{ color: safe.leftCents >= 0 ? palette.text : palette.danger, fontSize: 28, fontWeight: "800" }}>{formatMoney(safe.leftCents)}</Text>
             <Button label={breakdown ? "Hide breakdown" : "Why this number"} kind="secondary" onPress={() => setBreakdown((value) => !value)} />
             {breakdown ? (

@@ -1,6 +1,6 @@
 {
-  "name": "Tip Tracker",
-  "short_name": "Tip Tracker",
+  "name": "Apron Pocket",
+  "short_name": "Apron Pocket",
   "description": "A personal record of restaurant shifts, tips, and tip-out.",
   "start_url": "/tiptracker/",
   "scope": "/tiptracker/",

@@ -89,6 +89,11 @@ export function TourProvider({ children }: { children: ReactNode }) {
       router.replace(activeProfile ? "/(tabs)" : "/onboarding");
       return;
     }
+    // Navigate first, then advance the caption. Setting the index first
+    // painted the new step's coach mark over the previous screen while
+    // the router caught up, so the tour looked one step behind.
+    const nextStep = TOUR_STEPS[next.index];
+    if (nextStep && nextStep.href !== step.href) router.replace(nextStep.href);
     setIndex(next.index);
   }
 
@@ -149,7 +154,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
           onAct={(action) => void act(action)}
         />
       ) : null}
-      {running && step.id === "stub-demo" ? <StubScanDemo onNext={() => void act("next")} /> : null}
+      {running && step.id === "stub-demo" ? <StubScanDemo onNext={() => void act("next")} onSkip={() => void act("skip")} /> : null}
     </TourContext.Provider>
   );
 }
@@ -199,7 +204,7 @@ function CoachMark({
   const preview = step.id === "appearance";
   const hole = rect ? clampTourRect(rect, screenW, screenH - (step.id === "appearance" ? 64 : 0)) : null;
   const captionW = Math.min(340, screenW - 24);
-  const captionH = preview && (previewIndex != null || reduceMotion) ? 280 : controls.getStarted ? 250 : 200;
+  const captionH = preview && (previewIndex != null || reduceMotion) ? 280 : controls.getStarted ? 250 : 262;
   const captionTop = preview
     ? { top: 16, left: 12, pointUp: false, arrow: Math.max(16, captionW / 2 - 9) }
     : hole
@@ -249,6 +254,7 @@ function CoachMark({
         {controls.next ? <TourButton label="Next" onPress={() => onAct("next")} /> : null}
         {controls.getStarted ? <TourButton label="Get started" onPress={() => onAct("get-started")} /> : null}
         {controls.replay ? <TourButton label={REPLAY_TOUR_LABEL} secondary onPress={() => onAct("replay")} /> : null}
+        {controls.skip ? <TourButton label="Skip tour" secondary onPress={() => onAct("skip")} /> : null}
       </View>
     </View>
   );

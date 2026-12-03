@@ -138,7 +138,16 @@ function SettingsContent() {
     }, [loadRoles]),
   );
 
-  if (!activeProfile || !db) return null;
+  if (!activeProfile || !db)
+    return (
+      <>
+        <Title>Settings</Title>
+        <Card>
+          <Muted>No profile yet, so there is nothing to set. Set up your profile and your roles, backups, and appearance will show up here.</Muted>
+          <Button label="Set up my profile" onPress={() => router.push("/onboarding")} />
+        </Card>
+      </>
+    );
   const profile = activeProfile;
   const database = db;
 
@@ -424,12 +433,12 @@ function SettingsContent() {
 
       <Card>
         <Text style={{ color: palette.text, fontSize: 18, fontWeight: "700" }}>About</Text>
-        <Muted>Tip Tracker {version}</Muted>
-        <Muted>Tip Tracker is a personal record of what you enter. It is not tax, payroll, or legal advice.</Muted>
+        <Muted>Apron Pocket {version}</Muted>
+        <Muted>Apron Pocket is a personal record of what you enter. It is not tax, payroll, or legal advice.</Muted>
         <Muted>
           {Platform.OS === "web"
             ? "This web copy keeps your shifts in this browser. It does not upload them, and it does not share them with a copy you install from the App Store."
-            : "Your shifts stay on this phone. If you back up your phone, your shifts may be in that backup. Tip Tracker does not upload them."}
+            : "Your shifts stay on this phone. If you back up your phone, your shifts may be in that backup. Apron Pocket does not upload them."}
         </Muted>
       </Card>
 
@@ -442,7 +451,7 @@ function csvFilename(profileName: string): string {
   const safe = profileName.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") || "shifts";
   const now = new Date();
   const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  return `tip-tracker-${safe}-${day}.csv`;
+  return `apron-pocket-${safe}-${day}.csv`;
 }
 
 /** Browser-only file download. Native has no share-sheet dependency in this app, so it shows copyable text instead. */
@@ -506,7 +515,7 @@ function pickTextFileOnWeb(): Promise<string | null> {
 function confirmReplaceWithBackup(onYes: () => void): void {
   const title = "Replace everything with this backup?";
   const message =
-    "This removes every profile, shift, goal, bill, and pay stub that’s here now, then loads the backup. Tip Tracker does not keep a copy of what is here now.";
+    "This removes every profile, shift, goal, bill, and pay stub that’s here now, then loads the backup. Apron Pocket does not keep a copy of what is here now.";
   const web = globalThis as typeof globalThis & { confirm?: (text: string) => boolean };
   if (Platform.OS === "web" && typeof web.confirm === "function") {
     if (web.confirm(`${title}\n\n${message}`)) onYes();

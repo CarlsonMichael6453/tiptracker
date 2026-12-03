@@ -18,6 +18,7 @@ import { isCivilDate } from "./dates";
 import { parseAppearance } from "../ui/appearance";
 import { resolveGoalStyle } from "./goalStyle";
 
+// The format id stays "tiptracker-backup" so backup files saved before the Apron Pocket rename still restore.
 export const BACKUP_FORMAT = "tiptracker-backup";
 export const BACKUP_VERSION = 1;
 
@@ -31,7 +32,7 @@ export type ParseBackupResult = { ok: true; backup: BackupDocument } | { ok: fal
 
 export function backupFilename(now = new Date()): string {
   const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  return `tip-tracker-backup-${day}.json`;
+  return `apron-pocket-backup-${day}.json`;
 }
 
 export function serializeBackup(state: WebState, exportedAt = new Date().toISOString()): string {
@@ -85,15 +86,15 @@ export function parseBackup(json: string): ParseBackupResult {
   try {
     raw = JSON.parse(trimmed);
   } catch {
-    return fail("This file is not a Tip Tracker backup.");
+    return fail("This file is not an Apron Pocket backup.");
   }
-  if (!isRecord(raw)) return fail("This file is not a Tip Tracker backup.");
-  if (raw.format !== BACKUP_FORMAT) return fail("This file is not a Tip Tracker backup.");
+  if (!isRecord(raw)) return fail("This file is not an Apron Pocket backup.");
+  if (raw.format !== BACKUP_FORMAT) return fail("This file is not an Apron Pocket backup.");
   if (typeof raw.version !== "number" || !Number.isInteger(raw.version)) {
-    return fail("This file is not a Tip Tracker backup.");
+    return fail("This file is not an Apron Pocket backup.");
   }
   if (raw.version !== BACKUP_VERSION) {
-    return fail(raw.version > BACKUP_VERSION ? "This backup is from a newer Tip Tracker." : "This backup is too old for this copy of Tip Tracker.");
+    return fail(raw.version > BACKUP_VERSION ? "This backup is from a newer Apron Pocket." : "This backup is too old for this copy of Apron Pocket.");
   }
   if (!Array.isArray(raw.profiles) || !Array.isArray(raw.roles) || !Array.isArray(raw.shifts)) {
     return fail("This backup is missing profiles, roles, or shifts.");
