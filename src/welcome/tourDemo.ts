@@ -13,6 +13,27 @@ export const EXAMPLE_DATA_LABEL = "Example data";
 /** Every demo id starts with this. A write that carries one is refused. */
 export const TOUR_DEMO_PREFIX = "tour-demo-";
 
+/**
+ * The one source of truth for every number the tour shows.
+ * Home, the tip jar, and Budget all read the demo built from these
+ * constants, so the goal, the floor, and the bills can never drift apart
+ * between screens. Safe-to-spend is never stored here: Budget derives it
+ * from these bills, the floor, and the sample week's take-home.
+ */
+export const DEMO_WAGE_CENTS = 1650;
+export const DEMO_WEEKLY_GOAL_CENTS = 90000;
+export const DEMO_WEEKLY_FLOOR_CENTS = 42000;
+export const DEMO_TAX_BPS = 1500;
+export const DEMO_BILLS = [
+  { name: "Phone", amountCents: 4800 },
+  { name: "Electric", amountCents: 6200 },
+] as const;
+export const DEMO_ENVELOPES = [
+  { name: "Groceries", weeklyCents: 4000 },
+  { name: "Gas", weeklyCents: 2500 },
+  { name: "Fun", weeklyCents: 2000 },
+] as const;
+
 /** Stand-in profile so the tour can run before anyone is saved. Never written. */
 export const TOUR_GUEST_ID = `${TOUR_DEMO_PREFIX}guest`;
 
@@ -25,7 +46,7 @@ export const TOUR_GUEST_PROFILE: Profile = {
   doubleThresholdMinutes: DEFAULT_DOUBLE_THRESHOLD_MINUTES,
   lastRoleId: null,
   appearance: defaultAppearance(),
-  weeklyGoalCents: null,
+  weeklyGoalCents: DEMO_WEEKLY_GOAL_CENTS,
   showTipJar: true,
   goalIndicator: "jar",
   tipJarCelebratedWeek: null,
@@ -35,8 +56,8 @@ export const TOUR_GUEST_PROFILE: Profile = {
   updatedAt: "1970-01-01T00:00:00.000Z",
 };
 
-const WAGE_CENTS = 1650;
-const GOAL_CENTS = 90000;
+const WAGE_CENTS = DEMO_WAGE_CENTS;
+const GOAL_CENTS = DEMO_WEEKLY_GOAL_CENTS;
 
 export type TourDemo = {
   shifts: ShiftRecord[];
@@ -75,19 +96,24 @@ export function buildTourDemo(input: { today: string; weekStartsOn: number; prof
   const budget: BudgetLedger = {
     profileId: input.profileId,
     baselineMode: "floor",
-    floorCents: 42000,
-    taxBps: 1500,
+    floorCents: DEMO_WEEKLY_FLOOR_CENTS,
+    taxBps: DEMO_TAX_BPS,
     bufferCents: 0,
     reminders: false,
-    bills: [
-      { id: `${TOUR_DEMO_PREFIX}bill-phone`, name: "Phone", amountCents: 4800, frequency: "monthly", dueDay, dueMonth: null, sinking: false },
-      { id: `${TOUR_DEMO_PREFIX}bill-electric`, name: "Electric", amountCents: 6200, frequency: "monthly", dueDay, dueMonth: null, sinking: false },
-    ],
-    envelopes: [
-      { id: `${TOUR_DEMO_PREFIX}env-groceries`, name: "Groceries", weeklyCents: 4000 },
-      { id: `${TOUR_DEMO_PREFIX}env-gas`, name: "Gas", weeklyCents: 2500 },
-      { id: `${TOUR_DEMO_PREFIX}env-fun`, name: "Fun", weeklyCents: 2000 },
-    ],
+    bills: DEMO_BILLS.map((bill) => ({
+      id: `${TOUR_DEMO_PREFIX}bill-${bill.name.toLowerCase()}`,
+      name: bill.name,
+      amountCents: bill.amountCents,
+      frequency: "monthly" as const,
+      dueDay,
+      dueMonth: null,
+      sinking: false,
+    })),
+    envelopes: DEMO_ENVELOPES.map((envelope) => ({
+      id: `${TOUR_DEMO_PREFIX}env-${envelope.name.toLowerCase()}`,
+      name: envelope.name,
+      weeklyCents: envelope.weeklyCents,
+    })),
     spends: [],
     cash: shifts
       .filter((shift) => shift.id.includes("prior-"))

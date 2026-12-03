@@ -17,7 +17,7 @@ import { buildInsights, type InsightShift } from "../../src/insights/insights";
 import type { ShiftRecord } from "../../src/domain/types";
 import { listShifts, listShiftsInRange } from "../../src/repo/repository";
 import { useApp } from "../../src/state/AppState";
-import { Card, Chips, DateStepper, Muted, Screen } from "../../src/ui/components";
+import { Card, Chips, DateStepper, Muted, Screen, Title } from "../../src/ui/components";
 import { SavingsPanel } from "../../src/ui/SavingsGoals";
 import { useTheme } from "../../src/ui/theme";
 
@@ -154,8 +154,19 @@ export default function Summary() {
     }, [load]),
   );
 
+  if (!activeProfile)
+    return (
+      <Screen tipJar>
+        <Title>Summary</Title>
+        <Card>
+          <Muted>No shifts yet. Set up your profile and log a shift, and your totals will show up here.</Muted>
+        </Card>
+      </Screen>
+    );
+
   return (
     <Screen tipJar>
+      <Title>Summary</Title>
       <Chips
         value={range}
         onChange={(value) => setRange(value as RangeKey)}
@@ -175,7 +186,11 @@ export default function Summary() {
       <Card>
         <SavingsPanel />
       </Card>
-      {body}
+      {body ?? (
+        <Card>
+          <Muted>Loading your shifts…</Muted>
+        </Card>
+      )}
     </Screen>
   );
 }

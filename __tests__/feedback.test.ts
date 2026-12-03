@@ -26,12 +26,12 @@ describe("feedback mail", () => {
       included,
       version: "v1.0.0",
     });
-    expect(mail.subject).toBe("Tip Tracker feedback (v1.0.0)");
+    expect(mail.subject).toBe("Apron Pocket feedback (v1.0.0)");
     expect(mail.body).toContain("Type: Feedback");
     expect(mail.body).toContain("Rating: 4/5");
     expect(mail.body).toContain("Reply-to: ada@example.com");
     expect(mail.body).toContain("The jar is easy to find.");
-    expect(mail.body).toContain("Included: Tip Tracker v1.0.0 · ios · iPhone · iOS 17.5");
+    expect(mail.body).toContain("Included: Apron Pocket v1.0.0 · ios · iPhone · iOS 17.5");
     expect(mail.body).not.toContain("take-home");
     expect(mail.body).not.toContain("$");
     expect(mail.url.startsWith(`mailto:${FEEDBACK_EMAIL}?`)).toBe(true);
@@ -50,7 +50,7 @@ describe("feedback mail", () => {
       included,
       version: "v1.0.0",
     });
-    expect(mail.subject).toBe("Tip Tracker bug (v1.0.0)");
+    expect(mail.subject).toBe("Apron Pocket bug (v1.0.0)");
     expect(mail.body).toContain("Type: Bug");
     expect(mail.body).toContain("Reply-to: not given");
   });

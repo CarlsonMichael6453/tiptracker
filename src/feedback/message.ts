@@ -6,7 +6,7 @@ export type DeviceContext = {
 };
 
 export function includedLine(info: DeviceContext): string {
-  return `Tip Tracker ${info.version} · ${info.platform} · ${info.device} · ${info.os}`;
+  return `Apron Pocket ${info.version} · ${info.platform} · ${info.device} · ${info.os}`;
 }
 
 export type FeedbackKind = "feedback" | "bug";
@@ -40,7 +40,7 @@ export function feedbackPlaceholder(kind: FeedbackKind): string {
 /** Mail body is only what he typed, plus version and device. Never shifts or earnings. */
 export function buildFeedbackMail(to: string, draft: FeedbackDraft): FeedbackMail {
   const kind = KIND_LABEL[draft.kind];
-  const subject = `Tip Tracker ${draft.kind === "bug" ? "bug" : "feedback"} (${draft.version})`;
+  const subject = `Apron Pocket ${draft.kind === "bug" ? "bug" : "feedback"} (${draft.version})`;
   const reply = draft.replyTo.trim();
   const body = [
     `Type: ${kind}`,

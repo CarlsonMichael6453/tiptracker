@@ -132,6 +132,7 @@ export function deleteAllData(db: WebDatabase): Promise<void> {
     delete state.kv.review_last_asked;
     delete state.kv.review_ask_count;
     delete state.kv.welcome_seen;
+    delete state.kv.guest_browsing;
   });
 }
 

@@ -6,7 +6,7 @@ import { useTheme } from "./theme";
 import { Text } from "./text";
 
 /** Plays a sample snap and review. It does not open the camera or save a stub. */
-export function StubScanDemo({ onNext }: { onNext: () => void }) {
+export function StubScanDemo({ onNext, onSkip }: { onNext: () => void; onSkip?: () => void }) {
   const { palette } = useTheme();
   const { reduceMotion } = useBackgroundMotion();
   const [elapsed, setElapsed] = useState(0);
@@ -53,6 +53,11 @@ export function StubScanDemo({ onNext }: { onNext: () => void }) {
         <Pressable accessibilityRole="button" accessibilityLabel="Next" onPress={onNext} style={{ minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: palette.primary }}>
           <Text style={{ color: palette.onPrimary, fontWeight: "800", fontSize: 18 }}>Next</Text>
         </Pressable>
+        {onSkip ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Skip tour" onPress={onSkip} style={{ minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: palette.line }}>
+            <Text style={{ color: palette.text, fontWeight: "800", fontSize: 18 }}>Skip tour</Text>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );

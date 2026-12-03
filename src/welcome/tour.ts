@@ -46,6 +46,20 @@ export const TOUR_STEPS: TourStep[] = [
     body: "This line compares the week so far with a usual week at the same point. It needs a couple of earlier weeks before it has a pace.",
   },
   {
+    id: "history",
+    target: "history-tab",
+    href: "/(tabs)/history",
+    title: "History",
+    body: "Every shift you log lands here, grouped by month. Tap one to see its hours, tips, and tip-out again.",
+  },
+  {
+    id: "summary",
+    target: "summary-tab",
+    href: "/(tabs)/summary",
+    title: "Summary",
+    body: "This week, this month, or all time: totals, your real hourly, and which days pay best.",
+  },
+  {
     id: "budget",
     target: "budget-tab",
     href: "/(tabs)/budget",
@@ -61,7 +75,7 @@ export const TOUR_STEPS: TourStep[] = [
   },
 ];
 
-export type TourAction = "next" | "get-started" | "replay";
+export type TourAction = "next" | "get-started" | "replay" | "skip";
 
 export function shouldShowWelcome(seen: boolean): boolean {
   return !seen;
@@ -71,9 +85,9 @@ export function shouldShowWelcome(seen: boolean): boolean {
  * First launch is Welcome, then the tour or Skip, then profile setup.
  * A later visit with a profile opens the tabs. A later visit with no profile opens setup.
  */
-export function firstLaunch(welcomeSeen: boolean, hasProfile: boolean): "/welcome" | "/onboarding" | "/(tabs)" {
+export function firstLaunch(welcomeSeen: boolean, hasProfile: boolean, guestBrowsing = false): "/welcome" | "/onboarding" | "/(tabs)" {
   if (!welcomeSeen) return "/welcome";
-  if (!hasProfile) return "/onboarding";
+  if (!hasProfile) return guestBrowsing ? "/(tabs)" : "/onboarding";
   return "/(tabs)";
 }
 
@@ -82,14 +96,14 @@ export function appEntry(hasProfile: boolean): "/(tabs)" | "/onboarding" {
   return hasProfile ? "/(tabs)" : "/onboarding";
 }
 
-/** Steps before the last show only Next. The last step ends or restarts. */
-export function tourControls(index: number, stepCount: number): { next: boolean; getStarted: boolean; replay: boolean } {
+/** Steps before the last show Next and Skip tour. The last step ends or restarts, so it has no Skip: Get started does the same thing. */
+export function tourControls(index: number, stepCount: number): { next: boolean; getStarted: boolean; replay: boolean; skip: boolean } {
   const last = index >= stepCount - 1;
-  return { next: !last, getStarted: last, replay: last };
+  return { next: !last, getStarted: last, replay: last, skip: !last };
 }
 
 export function stepAfter(index: number, stepCount: number, action: TourAction): { index: number; finished: boolean } {
-  if (action === "get-started") return { index, finished: true };
+  if (action === "get-started" || action === "skip") return { index, finished: true };
   if (action === "replay") return { index: 0, finished: false };
   const next = index + 1;
   if (next >= stepCount) return { index, finished: false };

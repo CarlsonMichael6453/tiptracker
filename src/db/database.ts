@@ -105,7 +105,7 @@ async function openAndMigrate(): Promise<AppDatabase> {
     if (version < 8) await db.execAsync(MIGRATION_V8);
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   } else if (version !== SCHEMA_VERSION) {
-    throw new Error(`This Tip Tracker file is version ${version}. This app reads version ${SCHEMA_VERSION}.`);
+    throw new Error(`This Apron Pocket file is version ${version}. This app reads version ${SCHEMA_VERSION}.`);
   } else {
     await db.execAsync("PRAGMA foreign_keys = ON;");
   }

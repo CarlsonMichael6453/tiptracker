@@ -1,4 +1,4 @@
-# Tip Tracker
+# Apron Pocket
 
 A phone notebook for a restaurant shift. You log hours, wage, guest tips, sales, and tip-out. The app keeps the shifts on the phone and shows what the night, the week, and the month actually paid.
 

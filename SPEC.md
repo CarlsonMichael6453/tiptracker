@@ -1,4 +1,4 @@
-# Tip Tracker — Product Spec (v1)
+# Apron Pocket — Product Spec (v1)
 
 **Status:** Approved 17 November 2026. Michael’s answers are written into this document. Build v1 from this file.
 **Date:** 17 November 2026
@@ -60,7 +60,7 @@ v1 is the close-out notebook: log a real shift in a few taps, keep it forever on
 
 ## 2. Product summary
 
-Tip Tracker is a phone app for restaurant servers, bartenders, bussers, and hosts to write down a shift when they get off work and see what that shift, this week, and this month actually paid.
+Apron Pocket is a phone app for restaurant servers, bartenders, bussers, and hosts to write down a shift when they get off work and see what that shift, this week, and this month actually paid.
 
 The person using it is tired, often one-handed, and standing in a parking lot or a break room. For a server whose usual role, wage, and tip-out rule are already saved, the typed part of a normal night is **hours, guest tips, and sales**. The app then answers:
 
@@ -171,7 +171,7 @@ Log shift is a full-screen form, not a tab. Edit uses the same form. There is no
 
 ### 5.1 First launch
 
-The first time the app opens, before a profile exists, a welcome page explains what Tip Tracker is: shifts, wages, tips, tip-outs, real earnings, and budgeting around tipped weeks. **Take a quick tour** opens six short cards: log a shift, the tip jar, the pace line, the pay stub camera, Budget, and Settings → Appearance. **Skip** goes straight on. Every tour card has Skip and Done. The choice is stored on the device (`welcome_seen`). It does not show again. Settings has **Replay tour**. Delete everything clears the flag, so the welcome page returns. Neither path creates an account.
+The first time the app opens, before a profile exists, a welcome page explains what Apron Pocket is: shifts, wages, tips, tip-outs, real earnings, and budgeting around tipped weeks. **Take a quick tour** opens six short cards: log a shift, the tip jar, the pace line, the pay stub camera, Budget, and Settings → Appearance. **Skip** goes straight on. Every tour card has Skip and Done. The choice is stored on the device (`welcome_seen`). It does not show again. Settings has **Replay tour**. Delete everything clears the flag, so the welcome page returns. Neither path creates an account.
 
 Then, only when there are zero profiles:
 
@@ -429,7 +429,7 @@ Directly under the totals, for the selected range. Specified in section 8. Custo
 **App**
 
 - Appearance: System (default), Light, Dark, plus the patterns and presets already on this screen. Font and color theme are saved on the profile (section 5.9).
-- About: version, plus “Tip Tracker is a personal record of what you enter. It is not tax, payroll, or legal advice.” And the backup sentence from section 9.
+- About: version, plus “Apron Pocket is a personal record of what you enter. It is not tax, payroll, or legal advice.” And the backup sentence from section 9.
 - Delete all data. A separate screen that states how many profiles and shifts will be removed, then a second button labeled “Delete everything.” Irreversible. Returns to first launch.
 
 ### 5.8 Budget
@@ -1134,7 +1134,7 @@ If this were ever built: default off, a separate consent screen that says the nu
 - Anyone who can open the phone can open the app and switch profiles in v1. A per-profile lock is v1.1 and is specified in section 10. Until then, the phone’s passcode is the lock.
 - Delete one shift, all shifts on a profile, one profile, or all data. Each confirm names what will be lost. Delete-all is a two-step screen. There is no trash and no undo.
 - Uninstalling removes the private file. v1 does not promise a surviving copy.
-- The phone’s own encrypted backup (iCloud or Android backup) may include the database, because that is the operating system default and it is the only way a lost phone does not destroy the ledger. v1 does not add its own cloud copy. About text: “Your shifts stay on this phone. If you back up your phone, your shifts may be in that backup. Tip Tracker does not upload them.”
+- The phone’s own encrypted backup (iCloud or Android backup) may include the database, because that is the operating system default and it is the only way a lost phone does not destroy the ledger. v1 does not add its own cloud copy. About text: “Your shifts stay on this phone. If you back up your phone, your shifts may be in that backup. Apron Pocket does not upload them.”
 - About text also says the app is a personal record, not tax, payroll, or legal advice. The app does not report tips to an employer or the IRS and does not decide what is owed.
 - No custom cryptography in v1. Store export paperwork can say the app uses ordinary OS storage and no non-exempt encryption of its own.
 - No ads, no payments, no accounts.
@@ -1184,11 +1184,11 @@ Optional. Off by default.
 
 ### iCloud or Google Drive (v2)
 
-A copy of his wages and tips would live on that account. The provider’s terms apply. The account can be breached, shared, or compelled. If this is built, the file should be encrypted with a passphrase before it is uploaded, so the drive holds ciphertext. Metadata (that a backup exists, and when) would still leave the phone. The default stays the v1.1 file he controls. v1 and v1.1 do not link a Google or Apple account inside Tip Tracker.
+A copy of his wages and tips would live on that account. The provider’s terms apply. The account can be breached, shared, or compelled. If this is built, the file should be encrypted with a passphrase before it is uploaded, so the drive holds ciphertext. Metadata (that a backup exists, and when) would still leave the phone. The default stays the v1.1 file he controls. v1 and v1.1 do not link a Google or Apple account inside Apron Pocket.
 
 ### AI theme generator (later, after a backend)
 
-Not v1, not v1.1, and not part of the v2 drive backup above. This waits until Tip Tracker has a small backend of its own for cloud backup. Until that server exists, Settings has no prompt box and the app does not call a model.
+Not v1, not v1.1, and not part of the v2 drive backup above. This waits until Apron Pocket has a small backend of its own for cloud backup. Until that server exists, Settings has no prompt box and the app does not call a model.
 
 When it is built, Settings has a box where he describes a vibe, for example “sunset over the ocean.” The app sends that sentence to the backend. The backend returns a palette and one style the app already draws: polka dot, gradient, or two-tone. The phone paints it with the same appearance system as a theme he picked by hand.
 

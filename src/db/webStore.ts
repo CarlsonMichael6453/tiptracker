@@ -4,6 +4,7 @@ import { resolveGoalStyle } from "../calc/goalStyle";
 import { parseAppearance } from "../ui/appearance";
 import { emptyWebState, type WebDatabase, type WebState } from "./types";
 
+// Storage names keep the original "tiptracker" id on purpose: renaming them would hide shifts already saved in a browser.
 const IDB_NAME = "tiptracker";
 const IDB_STORE = "ledger";
 const IDB_KEY = "state";

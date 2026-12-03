@@ -62,7 +62,15 @@ export default function Home() {
     }, [load]),
   );
 
-  if (!activeProfile) return null;
+  if (!activeProfile)
+    return (
+      <Screen tipJar>
+        <Title>Home</Title>
+        <Card>
+          <Muted>No profile yet. Finish the quick intro and tonight's shift can be logged here.</Muted>
+        </Card>
+      </Screen>
+    );
   const snap = demo.active ? homeSnapshot(demo.shifts, todayCivil(), activeProfile.weekStartsOn, demo.goalCents) : null;
   const shownTakeHome = snap ? (snap.totals ? formatMoney(snap.totals.takeHomeCents) : null) : takeHome;
   const shownDetail = snap
