@@ -1,7 +1,7 @@
 import { ScrollViewStyleReset } from "expo-router/html";
 import type { PropsWithChildren } from "react";
 
-const theme = "#1A1E16";
+const theme = "#0E0E0E";
 /** First-paint colors match the app's own light and dark palettes, so "system" never flashes the wrong one. */
 const LIGHT_BG = "#F3EEE4";
 const LIGHT_TEXT = "#1C1E17";
@@ -25,8 +25,9 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="Apron Pocket" />
         <link rel="manifest" href="/tiptracker/manifest.webmanifest" />
-        <link rel="apple-touch-icon" href="/tiptracker/icon.png" />
-        <link rel="icon" href="/tiptracker/favicon.png" />
+        <link rel="icon" type="image/x-icon" href="/tiptracker/favicon.ico" />
+        <link rel="icon" type="image/png" sizes="48x48" href="/tiptracker/favicon.png" />
+        <link rel="apple-touch-icon" href="/tiptracker/apple-touch-icon.png" />
         <script
           dangerouslySetInnerHTML={{
             __html: `(function () {

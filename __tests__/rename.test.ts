@@ -26,7 +26,10 @@ describe("Apron Pocket name", () => {
     expect(manifest.short_name).toBe("Apron Pocket");
     expect(manifest.start_url).toBe("/tiptracker/");
     expect(manifest.scope).toBe("/tiptracker/");
-    expect(manifest.icons[0].src).toBe("/tiptracker/icon.png");
+    const iconSrcs = manifest.icons.map((icon: { src: string }) => icon.src);
+    expect(iconSrcs).toContain("/tiptracker/icon.png");
+    expect(iconSrcs).toContain("/tiptracker/icon-192.png");
+    expect(iconSrcs).toContain("/tiptracker/icon-512.png");
   });
 
   test("the welcome page and the web shells use the new name", () => {
