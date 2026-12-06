@@ -186,3 +186,60 @@ test("opens with no signal after one visit", async ({ page, context, browserName
   await shot(page, "08-offline-home");
   await context.setOffline(false);
 });
+
+test("backup, CSV, and restore work end to end", async ({ page, browser }) => {
+  await setUp(page);
+  await startShift(page, { hours: "6", tips: "180" });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Total hours entered.")).toBeVisible();
+
+  // Home asks for a first backup once there is a shift.
+  await page.goto(APP, { waitUntil: "domcontentloaded" });
+  await expect(page.getByText(/^No backup yet/)).toBeVisible();
+  await shot(page, "09-backup-reminder");
+  const backupDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save a backup", exact: true }).click();
+  const backup = await backupDownload;
+  expect(backup.suggestedFilename()).toMatch(/\.json$/);
+  const backupPath = test.info().outputPath("backup.json");
+  await backup.saveAs(backupPath);
+  await expect(page.getByText("Backup downloaded.")).toBeVisible();
+
+  // Settings shows the date, and the CSV has the new columns.
+  await page.goto(`${APP}settings`, { waitUntil: "domcontentloaded" });
+  await expect(page.getByText(/^Last backup: /)).toBeVisible();
+  const csvDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Make a CSV of my shifts", exact: true }).click();
+  const csvPath = test.info().outputPath("shifts.csv");
+  await (await csvDownload).saveAs(csvPath);
+  const csv = fs.readFileSync(csvPath, "utf8").split("\n");
+  expect(csv[0]).toContain("cash_tips,card_tips,tip_share,sales,tip_out,net_tips,take_home");
+  expect(csv).toHaveLength(2);
+
+  // A different browser profile restores it, through the in-app question.
+  const fresh = await browser.newContext({ ...test.info().project.use });
+  const other = await fresh.newPage();
+  await setUp(other);
+  await other.goto(`${APP}settings`, { waitUntil: "domcontentloaded" });
+  const chooser = other.waitForEvent("filechooser");
+  await other.getByRole("button", { name: "Restore from backup", exact: true }).click();
+  await (await chooser).setFiles(backupPath);
+  await expect(dialog(other)).toContainText("Replace everything with this backup?");
+  await dialog(other).getByRole("button", { name: "Replace everything", exact: true }).click();
+  await expect(other.getByText("Backup restored.")).toBeVisible();
+  expect(await savedShiftCount(other)).toBe(1);
+  await fresh.close();
+});
+
+test("a Safari tab on iPhone shows the Home Screen hint", async ({ page }) => {
+  // Real iPhone Safari has navigator.standalone (false in a tab). Playwright's WebKit doesn't.
+  await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: false, configurable: true }));
+  await setUp(page);
+  await expect(page.getByText("Add Apron Pocket to your Home Screen")).toBeVisible();
+  await shot(page, "10-home-screen-hint");
+  await page.getByRole("button", { name: "Not now", exact: true }).click();
+  await expect(page.getByText("Add Apron Pocket to your Home Screen")).toBeHidden();
+  await page.goto(APP, { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("button", { name: "Log shift", exact: true })).toBeVisible();
+  await expect(page.getByText("Add Apron Pocket to your Home Screen")).toBeHidden();
+});
