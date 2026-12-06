@@ -447,7 +447,7 @@ A tab for irregular tipped weeks. The ledger stays on the device, one JSON row p
 
 **Pro**
 
-Unlocked while testing (`PRO_UNLOCKED_FOR_TESTING` in `src/config/pro.ts`). The plan screen lists $2.99/month, $19.99/year, and $39.99 lifetime and says purchases are not wired up. There is no purchase code.
+Included for everyone (`PRO_INCLUDED` in `src/config/pro.ts`). The Pro screen lists what the tools do and shows no prices. With `PRO_INCLUDED` off, the plan screen comes back with $2.99/month, $19.99/year, and $39.99 lifetime, and its button says purchases aren’t turned on. There is no purchase code.
 
 - Safe to spend this week: income (this week’s take-home, or the baseline when the week is empty) minus bills due, the tax jar, goal set-asides, and what the envelopes still need. “Why this number” shows each line.
 - Cash-flow calendar for the next four weeks, with a short week marked when bills exceed the baseline. A reminder toggle marks the day before a bill. It does not send a notification.

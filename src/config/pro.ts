@@ -1,10 +1,11 @@
 import { addDays, MONTH_SHORT } from "../calc/dates";
 
 /**
- * Pro is unlocked while the app is being tested.
- * TODO: RevenueCat / StoreKit / Play Billing. There is no purchase code yet.
+ * Every Pro tool is included for everyone, and there is nothing to buy.
+ * Turning this off brings back the plan screen with prices, which needs purchase code first
+ * (RevenueCat / StoreKit / Play Billing). None exists yet.
  */
-export const PRO_UNLOCKED_FOR_TESTING = true;
+export const PRO_INCLUDED = true;
 
 /** The only place plan prices are written. Screens read these strings. */
 export const PRO_PRICES = {
@@ -18,7 +19,8 @@ export const TRIAL_DAYS = 7;
 
 export const TRIAL_CANCEL_NOTE = "You can cancel in your phone’s subscription settings.";
 
-export const PURCHASE_COMING_SOON = "Purchases coming soon, Pro is unlocked for testing";
+/** Shown by the plan screen's buy button while there is no purchase code. Only reachable with PRO_INCLUDED off. */
+export const PURCHASES_OFF = "Purchases aren’t turned on in this version.";
 
 export type ProPlan = "month" | "year" | "lifetime";
 
@@ -79,7 +81,7 @@ export const PRO_FEATURES: { name: string; detail: string }[] = [
 ];
 
 export function isPro(): boolean {
-  return PRO_UNLOCKED_FOR_TESTING;
+  return PRO_INCLUDED;
 }
 
 export type LimitedKind = "bills" | "envelopes" | "goals";

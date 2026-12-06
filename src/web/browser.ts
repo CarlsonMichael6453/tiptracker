@@ -27,6 +27,18 @@ export function inIosSafariTab(): boolean {
   return nav != null && typeof nav.standalone === "boolean" && nav.standalone === false;
 }
 
+/**
+ * True in an app opened from the Home Screen (or installed from the browser), false in a tab.
+ * On iPhone and iPad that app has its own storage, apart from Safari's.
+ */
+export function runningFromHomeScreen(): boolean {
+  const nav = browserNavigator();
+  if (!nav) return false;
+  if (nav.standalone === true) return true;
+  if (typeof matchMedia !== "function") return false;
+  return matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches;
+}
+
 /** Asks the browser not to clear this site's storage when space runs low. Fire and forget. */
 export function requestPersistentStorage(): void {
   const storage = browserNavigator()?.storage;
