@@ -1,7 +1,7 @@
 import { addDays, MONTH_SHORT } from "../calc/dates";
 
 /**
- * Pro is unlocked while Michael is testing.
+ * Pro is unlocked while the app is being tested.
  * TODO: RevenueCat / StoreKit / Play Billing. There is no purchase code yet.
  */
 export const PRO_UNLOCKED_FOR_TESTING = true;
@@ -65,6 +65,7 @@ export const FREE_FEATURES = [
   "Tax jar",
   "Up to 6 envelopes",
   "Left after bills",
+  "Year-end tip report",
 ];
 
 export const PRO_FEATURES: { name: string; detail: string }[] = [
