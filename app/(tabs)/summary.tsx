@@ -1,4 +1,4 @@
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { Text } from "../../src/ui/text";
@@ -17,13 +17,14 @@ import { buildInsights, type InsightShift } from "../../src/insights/insights";
 import type { ShiftRecord } from "../../src/domain/types";
 import { listShifts, listShiftsInRange } from "../../src/repo/repository";
 import { useApp } from "../../src/state/AppState";
-import { Card, Chips, DateStepper, Muted, Screen, Title } from "../../src/ui/components";
+import { Button, Card, Chips, DateStepper, Muted, Screen, Title } from "../../src/ui/components";
 import { SavingsPanel } from "../../src/ui/SavingsGoals";
 import { useTheme } from "../../src/ui/theme";
 
 type RangeKey = "week" | "month" | "all" | "custom";
 
 export default function Summary() {
+  const router = useRouter();
   const { db, activeProfile } = useApp();
   const { palette } = useTheme();
   const [range, setRange] = useState<RangeKey>("week");
@@ -183,6 +184,7 @@ export default function Summary() {
           <DateStepper value={customEnd} max={todayCivil()} onChange={setCustomEnd} />
         </View>
       ) : null}
+      <Button label="Year-end tip report" kind="secondary" onPress={() => router.push("/report/year")} />
       <Card>
         <SavingsPanel />
       </Card>

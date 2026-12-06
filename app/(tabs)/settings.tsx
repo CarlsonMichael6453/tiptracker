@@ -363,6 +363,7 @@ function SettingsContent() {
             {exportText}
           </Text>
         ) : null}
+        <Button label="Year-end tip report" kind="secondary" onPress={() => router.push("/report/year")} />
         <Button label="Save a backup" kind="secondary" onPress={() => void saveBackup()} />
         {backupText ? (
           <Text selectable style={{ color: palette.text, fontSize: 12 }}>

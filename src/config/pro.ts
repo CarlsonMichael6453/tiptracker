@@ -65,6 +65,7 @@ export const FREE_FEATURES = [
   "Tax jar",
   "Up to 6 envelopes",
   "Left after bills",
+  "Year-end tip report",
 ];
 
 export const PRO_FEATURES: { name: string; detail: string }[] = [
