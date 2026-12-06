@@ -48,7 +48,7 @@ jobs:
           printf '%s\n' "{\"build\":\"${GITHUB_SHA}\"}" > dist/version.json
           cp dist/index.html dist/404.html
           mkdir -p site
-          cp -r dist site/tiptracker
+          cp -r dist site/apron-pocket
       - name: Install Playwright
         run: |
           npm install --no-save @playwright/test@1.63.0

@@ -3,14 +3,15 @@
  * app/+html.tsx, and public/manifest.webmanifest spell the same path, and
  * __tests__/address.test.ts keeps them in step.
  */
-export const SITE_BASE = "/tiptracker/";
+export const SITE_BASE = "/apron-pocket/";
 
 /**
  * The path the site is moving to on the same host, or null when no move is under way.
  * A copy that keeps opening from SITE_BASE after the move (public/sw.js keeps its files)
- * sends people here.
+ * sends people here. The last move, from /tiptracker/, shipped in the build that copies at
+ * that address still run, so nothing is needed here for it.
  */
-export const NEXT_BASE: string | null = "/apron-pocket/";
+export const NEXT_BASE: string | null = null;
 
 /**
  * - stay: the old address still answers, or the new one doesn't yet.

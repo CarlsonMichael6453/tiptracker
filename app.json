@@ -29,7 +29,7 @@
       "backgroundColor": "#0E0E0E"
     },
     "experiments": {
-      "baseUrl": "/tiptracker"
+      "baseUrl": "/apron-pocket"
     },
     "plugins": [
       [

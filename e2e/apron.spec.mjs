@@ -5,9 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const APP = "/tiptracker/";
-// The address the site is moving to (src/web/address.ts NEXT_BASE). serve.mjs stands in for it.
-const NEXT = "/apron-pocket/";
+const APP = "/apron-pocket/";
 const shots = path.join(path.dirname(fileURLToPath(import.meta.url)), "output", "shots");
 fs.mkdirSync(shots, { recursive: true });
 
@@ -80,12 +78,9 @@ async function waitForSavedCopy(page) {
     .toBe(true);
 }
 
-/** From here on, the server answers like GitHub Pages after the move: nothing at APP, the site at NEXT. */
-async function moveTheSite(context, baseURL) {
-  await context.addCookies([
-    { name: "gone", value: APP.slice(1, -1), url: baseURL },
-    { name: "next", value: NEXT.slice(1, -1), url: baseURL },
-  ]);
+/** From here on, the server answers like GitHub Pages with nothing published at APP (a move, a rename). */
+async function takeTheSiteDown(context, baseURL) {
+  await context.addCookies([{ name: "gone", value: APP.slice(1, -1), url: baseURL }]);
 }
 
 async function pressBack(page) {
@@ -281,7 +276,7 @@ test("the year-end report adds up a logged shift", async ({ page }) => {
   expect(fs.readFileSync(csvPath, "utf8").split("\n")).toHaveLength(2);
 });
 
-test("after the site moves, an old Home Screen app still opens its shifts and explains the move", async ({ page, context, browserName, baseURL }) => {
+test("if this address stops answering, the Home Screen app still opens its shifts", async ({ page, context, browserName, baseURL }) => {
   test.skip(browserName === "webkit", "Playwright runs this site's service worker only in Chromium");
   // An iPhone Home Screen app: navigator.standalone is true there.
   await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true, configurable: true }));
@@ -291,31 +286,14 @@ test("after the site moves, an old Home Screen app still opens its shifts and ex
   await expect(page.getByText("Total hours entered.")).toBeVisible();
   await waitForSavedCopy(page);
 
-  await moveTheSite(context, baseURL);
+  await takeTheSiteDown(context, baseURL);
   const opened = await page.goto(APP);
   // The network said 404. The page came from the copy the worker saved.
   expect(opened?.fromServiceWorker()).toBe(true);
   expect(opened?.status()).toBe(200);
-  await expect(page.getByText("Apron Pocket has a new address")).toBeVisible();
-  await expect(page.getByText(`127.0.0.1:4173${NEXT}`, { exact: true })).toBeVisible();
   await expect(page.getByText("Latest shift")).toBeVisible();
   expect(await savedShiftCount(page)).toBe(1);
-  await shot(page, "12-moved-home-screen-app");
-
-  const backupDownload = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Save a backup for the new app", exact: true }).click();
-  expect((await backupDownload).suggestedFilename()).toMatch(/\.json$/);
-  await expect(page.getByText("Backup downloaded.")).toBeVisible();
-});
-
-test("after the site moves, a browser tab on the old address goes to the new one", async ({ page, context, browserName, baseURL }) => {
-  test.skip(browserName === "webkit", "Playwright runs this site's service worker only in Chromium");
-  await setUp(page);
-  await waitForSavedCopy(page);
-
-  await moveTheSite(context, baseURL);
-  await page.goto(`${APP}settings`);
-  // Same host, so the same browser storage: the tab only needs the new address.
-  await page.waitForURL(`**${NEXT}settings`);
-  await expect(page.getByText("Apron Pocket at its new address")).toBeVisible();
+  // No move is under way (NEXT_BASE is null), so there is nothing to point at.
+  await expect(page.getByText("Apron Pocket has a new address")).toBeHidden();
+  await shot(page, "12-site-gone-home-screen-app");
 });

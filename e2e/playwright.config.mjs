@@ -1,5 +1,5 @@
 // Phone-size browser run of the built web copy. Run by .github/workflows/check.yml on pull requests,
-// after the site is built into ../site/tiptracker the same way the deploy builds it.
+// after the site is built into ../site/apron-pocket the same way the deploy builds it.
 import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
@@ -18,7 +18,7 @@ export default defineConfig({
   },
   webServer: {
     command: "node serve.mjs ../site 4173",
-    url: "http://127.0.0.1:4173/tiptracker/",
+    url: "http://127.0.0.1:4173/apron-pocket/",
     reuseExistingServer: false,
     timeout: 30_000,
   },

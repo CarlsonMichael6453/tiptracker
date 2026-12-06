@@ -2,39 +2,39 @@
   "name": "Apron Pocket",
   "short_name": "Apron Pocket",
   "description": "A personal record of restaurant shifts, tips, and tip-out.",
-  "start_url": "/tiptracker/",
-  "scope": "/tiptracker/",
+  "start_url": "/apron-pocket/",
+  "scope": "/apron-pocket/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0E0E0E",
   "theme_color": "#0E0E0E",
   "icons": [
     {
-      "src": "/tiptracker/icon-192.png",
+      "src": "/apron-pocket/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/tiptracker/icon-512.png",
+      "src": "/apron-pocket/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/tiptracker/icon.png",
+      "src": "/apron-pocket/icon.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/tiptracker/icon-maskable-192.png",
+      "src": "/apron-pocket/icon-maskable-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/tiptracker/icon-maskable-512.png",
+      "src": "/apron-pocket/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

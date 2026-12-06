@@ -68,9 +68,9 @@ describe("Apron Pocket branding icons", () => {
   test("the HTML shells point at the new favicon files and keep the cream first-paint", () => {
     for (const file of ["public/index.html", "app/+html.tsx"]) {
       const text = readText(file);
-      expect(text).toContain("/tiptracker/favicon.ico");
-      expect(text).toContain("/tiptracker/favicon.png");
-      expect(text).toContain("/tiptracker/apple-touch-icon.png");
+      expect(text).toContain("/apron-pocket/favicon.ico");
+      expect(text).toContain("/apron-pocket/favicon.png");
+      expect(text).toContain("/apron-pocket/apple-touch-icon.png");
       expect(text).toContain("#0E0E0E");
     }
     for (const file of ["public/index.html", "app/+html.tsx"]) {

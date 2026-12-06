@@ -71,6 +71,6 @@ http
       return;
     }
     res.writeHead(404, { "content-type": types[".html"] });
-    fs.createReadStream(path.join(root, "tiptracker", "404.html")).pipe(res);
+    fs.createReadStream(path.join(root, "apron-pocket", "404.html")).pipe(res);
   })
-  .listen(port, "127.0.0.1", () => console.log(`serving ${root} on http://127.0.0.1:${port}/tiptracker/`));
+  .listen(port, "127.0.0.1", () => console.log(`serving ${root} on http://127.0.0.1:${port}/apron-pocket/`));

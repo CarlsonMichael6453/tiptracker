@@ -6,11 +6,17 @@ It is a personal record of what you type. It is not payroll, tax, or legal advic
 
 ## Use it on an iPhone
 
-**https://carlsonmichael6453.github.io/tiptracker/**
+**https://carlsonmichael6453.github.io/apron-pocket/**
 
 Open that address in Safari, then use Share → Add to Home Screen. Shifts are stored in that browser (IndexedDB). They are not uploaded, and they are not the same book as a copy running in Expo Go or a future App Store build. Clearing Safari website data deletes them. GitHub Pages cannot turn on the special headers the native SQLite file needs in a browser, so this copy uses browser storage instead of `expo-sqlite`.
 
 A refresh of a screen such as History stays on that screen. Pro is $2/month, $20/year, or $40 once for lifetime. Checkout isn’t connected yet, so every Pro tool is open to everyone until it is.
+
+### Coming from the old address
+
+The site used to be at `carlsonmichael6453.github.io/tiptracker/`. Storage names keep the old `tiptracker` id, so a Safari tab that still opens the old address moves to the new one by itself and keeps its shifts.
+
+A Home Screen app added from the old address keeps its own copy of the shifts. If it shows "Apron Pocket has a new address", follow its three steps: save a backup there, add the new address to your Home Screen from Safari, then open Settings → Restore from backup in the new app. Delete the old icon only after the new app shows your shifts.
 
 ## Open it on your phone with Expo Go
 
