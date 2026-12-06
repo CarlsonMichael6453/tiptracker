@@ -1,16 +1,16 @@
 # Apron Pocket — Product Spec (v1)
 
-**Status:** Approved 17 November 2026. Michael’s answers are written into this document. Build v1 from this file.
+**Status:** Approved 17 November 2026. The owner’s answers are written into this document. Build v1 from this file.
 **Date:** 17 November 2026
-**Reader:** Michael, a server at an Olive Garden in Bend, Oregon. The examples are meant to be checked against a night he actually worked.
+**Reader:** the owner, a restaurant server. The examples are meant to be checked against a night he actually worked.
 
 This version folds in three rounds of direction:
 
 - The original close-out log: hours, wage, tips, tip-out, history, profiles, on-device only.
 - An earnings dashboard, on-device Insights, and a clear split between v1 and later.
-- How Olive Garden-style tip-out actually works: a percent (he remembers about 4%, and is not sure whether the base is sales or tips), a job title on every shift, and tip share that bussers and bartenders receive.
+- How his restaurant’s tip-out actually works: a percent (he remembers about 4%, and is not sure whether the base is sales or tips), a job title on every shift, and tip share that bussers and bartenders receive.
 
-The 4% figure is a **starting guess the user can change**, not a claim about Olive Garden’s policy. The app always shows the base in words (“4% of sales” or “4% of tips”), because the base is the part he is unsure about. It stays fully editable per role, because the percent varies by job.
+The 4% figure is a **starting guess the user can change**, not a claim about any restaurant’s policy. The app always shows the base in words (“4% of sales” or “4% of tips”), because the base is the part he is unsure about. It stays fully editable per role, because the percent varies by job.
 
 ### Approved answers (17 November 2026)
 
@@ -74,8 +74,8 @@ It is a personal record on that phone. It is not payroll, not the restaurant’s
 
 A profile is one set of books.
 
-- Two people share a phone (Michael’s Olive Garden shifts, a roommate’s bar shifts).
-- One person has two jobs (Olive Garden and a second restaurant).
+- Two people share a phone (his restaurant shifts, a roommate’s bar shifts).
+- One person has two jobs (two restaurants).
 
 Each profile has its own shifts, roles, default wage, tip-out defaults, and settings. Switching profiles switches every tab. There is no combined total across profiles in v1.
 
@@ -219,11 +219,11 @@ A small jar in the top-right of the main tabs. It fills toward the weekly take-h
 
 He can take a photo, choose a photo, or import a PDF. On the web build, a photo is read in the browser and a PDF’s text is read in the browser. Neither file is uploaded. A later iOS or Android build can swap that reader for on-device Vision or ML Kit without changing the review screen.
 
-The first parser is tuned for a Darden / Olive Garden PeopleSoft (KrowD) stub, and a plainly labeled stub still works. The review screen is always shown. Weak reads are highlighted. Nothing is saved until he confirms.
+The first parser is tuned for a restaurant chain’s PeopleSoft pay stub (the layout of the built-in sample), and a plainly labeled stub still works. The review screen is always shown. Weak reads are highlighted. Nothing is saved until he confirms.
 
 Fields: pay period start and end, pay date, regular hours, overtime hours, hourly rate, gross wages, declared cash tips, charged or card tips, gross pay, each tax line (federal income, Social Security, Medicare, state, local, and a transit tax such as Oregon’s statewide transit tax), other deductions, and net pay.
 
-The result lists tax dollars, each tax line, tax as a percent of gross, other deductions, and net. It then compares the stub with logged shifts in that pay period. The pay period is its own setting: a start weekday and weekly or every two weeks. It is not the Wednesday dashboard week. Darden’s weekly Friday payday is the default (period starts Friday).
+The result lists tax dollars, each tax line, tax as a percent of gross, other deductions, and net. It then compares the stub with logged shifts in that pay period. The pay period is its own setting: a start weekday and weekly or every two weeks. It is not the Wednesday dashboard week. A weekly Friday payday is the default (period starts Friday).
 
 Hours, rate times hours versus gross wages (overtime at time and a half), card tips, and declared cash tips are compared. A gap past a quarter hour or $5 is spelled out, for example “Stub shows 31.5 hrs; you logged 34.0: 2.5 hrs may be missing (about $41.25)” or “Card tips on stub are $42 lower than logged.” Net is after taxes and deductions. Cash tips he already kept are not in the deposit. The screen says this is a personal record, not tax or legal advice, and to ask a manager or payroll if something looks off.
 
@@ -1203,7 +1203,7 @@ A goal has a name, a target amount, and an optional date. Progress is money he m
 
 ---
 
-## 11. Open questions for Michael
+## 11. Open questions for the owner
 
 Answered 17 November 2026. Answers 2, 5, 6, 7, and 11 were decided explicitly. The rest use the default already written in this spec.
 

@@ -8,7 +8,7 @@ export type TourStep = {
   body: string;
 };
 
-/** Coach marks on the real screens, in the order Michael walks them. */
+/** Coach marks on the real screens, in the order the tour walks them. */
 export const TOUR_STEPS: TourStep[] = [
   {
     id: "shift",

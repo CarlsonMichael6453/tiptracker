@@ -168,7 +168,7 @@ describe("weekly set-aside", () => {
   test("confirming a set-aside stores history, and editing the target recalculates the pace", async () => {
     const db = createMemoryWebDatabase();
     const profileId = await web.createProfile(db, {
-      name: "Olive Garden",
+      name: "Main job",
       wageCents: 1650,
       weekStartsOn: 3,
       usualRoleName: "Server",

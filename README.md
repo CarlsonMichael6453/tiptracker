@@ -16,7 +16,7 @@ A refresh of a screen such as History stays on that screen. The site is not a pu
 
 ## Open it on your phone with Expo Go
 
-This copy is the source project. It is not a store build and it does not have a standing QR code, because the shifts are meant to stay on the phone that is running it. Michael (or anyone with the repo) starts it on a computer, then opens it in Expo Go.
+This copy is the source project. It is not a store build and it does not have a standing QR code, because the shifts are meant to stay on the phone that is running it. Whoever has the repo starts it on a computer, then opens it in Expo Go.
 
 1. Install **Expo Go** from the App Store (iPhone) or Play Store (Android).
 2. Install **Node.js 20 or newer** on the computer: [https://nodejs.org](https://nodejs.org).

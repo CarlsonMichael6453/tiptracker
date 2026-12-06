@@ -156,7 +156,7 @@ describe("appearance storage", () => {
   test("each profile keeps its own scheme across a reload", async () => {
     const db = createMemoryWebDatabase();
     const first = await web.createProfile(db, {
-      name: "Olive Garden",
+      name: "Main job",
       wageCents: 1650,
       weekStartsOn: 3,
       usualRoleName: "Server",
