@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync, statSync } from "fs";
 import { join } from "path";
-import { moveAction, movedPath, NEXT_BASE, SITE_BASE } from "../src/web/address";
+import { moveAction, movedPath, newAddressReady, NEXT_BASE, SITE_BASE } from "../src/web/address";
 
 const root = join(__dirname, "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
@@ -47,6 +47,15 @@ describe("after a move", () => {
   test("a browser tab goes, and a Home Screen app explains how to bring its shifts", () => {
     expect(moveAction({ hereStatus: 404, thereOk: true, homeScreenApp: false })).toBe("go");
     expect(moveAction({ hereStatus: 404, thereOk: true, homeScreenApp: true })).toBe("explain");
+  });
+
+  test("the new address only counts once it serves a different build", () => {
+    expect(newAddressReady({ ok: true, build: "b2" }, "b1")).toBe(true);
+    // Right after the rename, Pages serves this same build at the new path for a few minutes.
+    expect(newAddressReady({ ok: true, build: "b1" }, "b1")).toBe(false);
+    expect(newAddressReady({ ok: false, build: null }, "b1")).toBe(false);
+    expect(newAddressReady({ ok: true, build: undefined }, "b1")).toBe(false);
+    expect(newAddressReady({ ok: true, build: "b2" }, null)).toBe(true);
   });
 
   test("the tab lands on the same screen at the new address", () => {

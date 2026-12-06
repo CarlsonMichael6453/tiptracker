@@ -6,7 +6,7 @@ import { todayCivil } from "../calc/dates";
 import type { AppDatabase } from "../db/types";
 import { exportBackup } from "../repo/backup";
 import { markBackedUp, readLastBackup } from "../repo/backupState";
-import { moveAction, movedPath, NEXT_BASE, SITE_BASE, type MoveAction } from "../web/address";
+import { moveAction, movedPath, newAddressReady, NEXT_BASE, SITE_BASE, type MoveAction } from "../web/address";
 import { homeScreenHintSnoozed, inIosSafariTab, runningFromHomeScreen, shareOrDownload, snoozeHomeScreenHint } from "../web/browser";
 import { Button, Card, Muted } from "./components";
 import { Text } from "./text";
@@ -22,6 +22,15 @@ async function saveBackupFile(db: AppDatabase): Promise<string | null> {
 
 let moveCheck: Promise<MoveAction> | null = null;
 
+/** The build this page is running. The boot script in public/index.html writes it on every load. */
+function runningBuild(): string | null {
+  try {
+    return localStorage.getItem("tiptracker.build");
+  } catch (error) {
+    return null;
+  }
+}
+
 /**
  * Once per page load: has the site moved away from the address this copy runs at? The old
  * address answers 404 for version.json once nothing is published there. Web only.
@@ -34,7 +43,9 @@ function checkMove(): Promise<MoveAction> {
       const here = await fetch(`${SITE_BASE}version.json?t=${Date.now()}`, { cache: "no-store" });
       if (here.status !== 404) return "stay";
       const there = await fetch(`${NEXT_BASE}version.json?t=${Date.now()}`, { cache: "no-store" });
-      return moveAction({ hereStatus: here.status, thereOk: there.ok, homeScreenApp: runningFromHomeScreen() });
+      const thereBuild = there.ok ? ((await there.json().catch(() => null)) as { build?: string } | null)?.build : null;
+      const ready = newAddressReady({ ok: there.ok, build: thereBuild }, runningBuild());
+      return moveAction({ hereStatus: here.status, thereOk: ready, homeScreenApp: runningFromHomeScreen() });
     } catch (error) {
       return "stay";
     }

@@ -25,6 +25,15 @@ export function moveAction(check: { hereStatus: number; thereOk: boolean; homeSc
   return check.homeScreenApp ? "explain" : "go";
 }
 
+/**
+ * The new address counts once it answers with a different build. Right after the repository
+ * is renamed, Pages serves the old build at the new path for a few minutes. That copy can't
+ * run there (its files are still under the old path), so it doesn't count yet.
+ */
+export function newAddressReady(there: { ok: boolean; build: string | null | undefined }, ownBuild: string | null): boolean {
+  return there.ok && typeof there.build === "string" && there.build !== "" && there.build !== ownBuild;
+}
+
 /** The same screen at the new address: /tiptracker/history becomes /apron-pocket/history. */
 export function movedPath(pathname: string, from: string = SITE_BASE, to: string | null = NEXT_BASE): string | null {
   if (to == null) return null;
