@@ -10,15 +10,35 @@ const IDB_STORE = "ledger";
 const IDB_KEY = "state";
 const LS_KEY = "tiptracker.v1";
 
+/**
+ * Where a browser keeps the ledger: one JSON document under one key.
+ * Exported so tests can stand in for IndexedDB.
+ */
+export type LedgerStore = {
+  /** The stored document, or null when nothing has been saved. */
+  load(): Promise<string | null>;
+  /**
+   * Reads the stored document and writes the next one in a single step, so two open
+   * copies of the app (two tabs) can't overwrite each other's changes. `change` runs
+   * synchronously. When it throws, nothing is written and the error comes back.
+   */
+  transact(change: (stored: string | null) => string): Promise<void>;
+};
+
 export function createMemoryWebDatabase(initial?: WebState): WebDatabase {
-  return createQueuedDatabase(initial ?? emptyWebState(), async () => undefined);
+  return createQueuedDatabase(initial ?? emptyWebState(), null);
 }
 
 export async function openWebDatabase(): Promise<WebDatabase> {
-  return createQueuedDatabase(await loadState(), persistState);
+  return openStoredWebDatabase(browserLedgerStore());
 }
 
-function createQueuedDatabase(initial: WebState, persist: (state: WebState) => Promise<void>): WebDatabase {
+/** A ledger kept in `store`. The browser build passes IndexedDB; tests pass a shared in-memory store to act as two tabs. */
+export async function openStoredWebDatabase(store: LedgerStore): Promise<WebDatabase> {
+  return createQueuedDatabase(readable(await store.load()) ?? emptyWebState(), store);
+}
+
+function createQueuedDatabase(initial: WebState, store: LedgerStore | null): WebDatabase {
   let memory = initial;
   let queue = Promise.resolve();
   const enqueue = <T>(work: () => Promise<T>): Promise<T> => {
@@ -34,43 +54,78 @@ function createQueuedDatabase(initial: WebState, persist: (state: WebState) => P
     read(fn) {
       return enqueue(async () => fn(structuredClone(memory)));
     },
-    update(fn) {
+    update<T>(fn: (state: WebState) => T) {
       return enqueue(async () => {
-        const draft = structuredClone(memory);
-        const result = fn(draft);
-        memory = draft;
-        await persist(memory);
-        return result === undefined ? (undefined as typeof result) : structuredClone(result);
+        const outcome: { state: WebState; result?: T } = { state: memory };
+        const change = (stored: string | null): string => {
+          // Start from what is saved now, not from what this copy loaded: another tab may have
+          // logged a shift since. Before, the older tab wrote its whole copy back and erased it.
+          const draft = structuredClone(readable(stored) ?? memory);
+          outcome.result = fn(draft);
+          outcome.state = draft;
+          return JSON.stringify(draft);
+        };
+        if (store) await store.transact(change);
+        else change(null);
+        memory = outcome.state;
+        const result = outcome.result as T;
+        return result === undefined ? result : structuredClone(result);
       });
     },
   };
 }
 
-async function loadState(): Promise<WebState> {
+/** The stored document as a ledger, or null when there is none or it can't be read. */
+function readable(json: string | null): WebState | null {
+  if (!json) return null;
   try {
-    const fromIdb = await idbGet();
-    if (fromIdb) return parseState(fromIdb);
+    return parseState(json);
   } catch {
-    /* IndexedDB can be blocked. localStorage is the fallback. */
+    return null;
   }
-  try {
-    const fromLocal = globalThis.localStorage?.getItem(LS_KEY);
-    if (fromLocal) return parseState(fromLocal);
-  } catch {
-    /* Private mode can throw on localStorage. */
-  }
-  return emptyWebState();
 }
 
-async function persistState(state: WebState): Promise<void> {
-  const json = JSON.stringify(state);
-  try {
-    await idbSet(json);
-    return;
-  } catch {
-    /* Fall through to localStorage. */
+/** Thrown through IndexedDB so a refused change (a duplicate role name, say) isn't retried in localStorage. */
+class ChangeRefused {
+  readonly cause: unknown;
+  constructor(cause: unknown) {
+    this.cause = cause;
   }
-  globalThis.localStorage.setItem(LS_KEY, json);
+}
+
+function browserLedgerStore(): LedgerStore {
+  return {
+    async load() {
+      try {
+        const fromIdb = await idbGet();
+        if (fromIdb && readable(fromIdb)) return fromIdb;
+      } catch {
+        /* IndexedDB can be blocked. localStorage is the fallback. */
+      }
+      try {
+        return globalThis.localStorage?.getItem(LS_KEY) ?? null;
+      } catch {
+        /* Private mode can throw on localStorage. */
+        return null;
+      }
+    },
+    async transact(change) {
+      try {
+        await idbTransact((stored) => {
+          try {
+            return change(stored);
+          } catch (error) {
+            throw new ChangeRefused(error);
+          }
+        });
+        return;
+      } catch (error) {
+        if (error instanceof ChangeRefused) throw error.cause;
+        /* IndexedDB failed. Fall through to localStorage, from this copy's own data, as before. */
+      }
+      globalThis.localStorage.setItem(LS_KEY, change(null));
+    },
+  };
 }
 
 function normalizeProfile(profile: Profile): Profile {
@@ -172,15 +227,30 @@ async function idbGet(): Promise<string | null> {
   }
 }
 
-async function idbSet(json: string): Promise<void> {
+/**
+ * Reads the stored document and puts the changed one back inside one readwrite
+ * transaction. IndexedDB runs readwrite transactions on a store one at a time,
+ * so a save in another tab can't land between the read and the write.
+ */
+async function idbTransact(change: (stored: string | null) => string): Promise<void> {
   const db = await idbOpen();
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, "readwrite");
-      tx.objectStore(IDB_STORE).put(json, IDB_KEY);
+      const objects = tx.objectStore(IDB_STORE);
+      let refused: unknown = null;
+      const request = objects.get(IDB_KEY);
+      request.onsuccess = () => {
+        try {
+          objects.put(change(typeof request.result === "string" ? request.result : null), IDB_KEY);
+        } catch (error) {
+          refused = error;
+          tx.abort();
+        }
+      };
       tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error ?? new Error("Browser storage write was aborted"));
+      tx.onerror = () => reject(refused ?? tx.error ?? new Error("Browser storage write failed"));
+      tx.onabort = () => reject(refused ?? tx.error ?? new Error("Browser storage write was aborted"));
     });
   } finally {
     db.close();

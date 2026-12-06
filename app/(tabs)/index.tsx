@@ -9,6 +9,7 @@ import type { ShiftRecord } from "../../src/domain/types";
 import { listShiftsInRange } from "../../src/repo/repository";
 import { useApp } from "../../src/state/AppState";
 import { Button, Card, Muted, Screen, Title } from "../../src/ui/components";
+import { BackupNudge, HomeScreenHint } from "../../src/ui/DataSafety";
 import { useTourDemo, useWorkingProfile } from "../../src/ui/TourDemo";
 import { TourAnchor } from "../../src/ui/TourLayer";
 import { homeSnapshot } from "../../src/welcome/tourDemo";
@@ -26,9 +27,11 @@ export default function Home() {
   const [detail, setDetail] = useState("");
   const [openSwitcher, setOpenSwitcher] = useState(false);
   const [pace, setPace] = useState("");
+  const [visits, setVisits] = useState(0);
 
   const load = useCallback(async () => {
     if (!db || !activeProfile) return;
+    setVisits((count) => count + 1);
     const today = todayCivil();
     const week = weekRange(today, activeProfile.weekStartsOn);
     const shifts = await listShiftsInRange(db, activeProfile.id, week.start, week.end);
@@ -110,6 +113,7 @@ export default function Home() {
           ))}
         </Card>
       ) : null}
+      {demo.active ? null : <HomeScreenHint />}
       <TourAnchor id="log-shift">
         <Button label="Log shift" onPress={() => router.push("/shift/new")} />
       </TourAnchor>
@@ -149,6 +153,7 @@ export default function Home() {
       ) : (
         <Muted>No shifts yet. Log tonight when you clock out.</Muted>
       )}
+      {db && !demo.active ? <BackupNudge db={db} hasShifts={latest != null} refreshKey={visits} /> : null}
     </Screen>
   );
 }

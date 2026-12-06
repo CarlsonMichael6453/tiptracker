@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import type { BudgetLedger, CashChip } from "../../src/budget/types";
@@ -54,6 +54,7 @@ export default function BudgetScreen() {
   const [envAmount, setEnvAmount] = useState("");
   const [spendAmount, setSpendAmount] = useState("");
   const [expenseAmount, setExpenseAmount] = useState("");
+  const [cashAmount, setCashAmount] = useState("");
   const pro = isPro();
 
   const load = useCallback(async () => {
@@ -172,7 +173,11 @@ export default function BudgetScreen() {
           <Button label="My floor" kind={ledger.baselineMode === "floor" ? "primary" : "secondary"} onPress={() => void persist({ ...ledger, baselineMode: "floor" })} />
         </View>
         {ledger.baselineMode === "floor" ? (
-          <Field label="Weekly floor" value={ledger.floorCents > 0 ? String(ledger.floorCents / 100) : ""} onChangeText={(text) => void persist({ ...ledger, floorCents: dollarsToCents(text) })} />
+          <SavedNumberField
+            label="Weekly floor"
+            saved={ledger.floorCents > 0 ? String(ledger.floorCents / 100) : ""}
+            onChangeText={(text) => void persist({ ...ledger, floorCents: dollarsToCents(text) })}
+          />
         ) : null}
         <Muted>
           This week’s take-home is {formatMoney(week.takeHomeCents)}. Surplus above the baseline is {formatMoney(surplus)}. The extra can go to the buffer or a goal.
@@ -259,17 +264,27 @@ export default function BudgetScreen() {
             <Text style={{ color: palette.text }}>{formatMoney(chip.cents)} · {chip.date} · tap when deposited</Text>
           </Pressable>
         ))}
+        <Field label="Cash to add" value={cashAmount} onChangeText={setCashAmount} />
         <Button
-          label="Add $20 still in cash"
+          label="Add cash still in my pocket"
           kind="secondary"
-          onPress={() => void persist({ ...ledger, cash: [...ledger.cash, { id: newId(), shiftId: null, cents: 2000, deposited: false, date: today }] })}
+          onPress={() => {
+            const cents = dollarsToCents(cashAmount);
+            if (cents <= 0) return;
+            void persist({ ...ledger, cash: [...ledger.cash, { id: newId(), shiftId: null, cents, deposited: false, date: today }] });
+            setCashAmount("");
+          }}
         />
       </Card>
 
       <Card>
         <Text style={{ color: palette.text, fontSize: 18, fontWeight: "800" }}>Tax jar</Text>
         <Muted>Set aside {ledger.taxBps / 100}% of this week: {formatMoney(tax)}. Not tax advice. A jar is a reminder, not a filing.</Muted>
-        <Field label="Percent of the week" value={ledger.taxBps > 0 ? String(ledger.taxBps / 100) : ""} onChangeText={(text) => void persist({ ...ledger, taxBps: percentToBps(text) })} />
+        <SavedNumberField
+          label="Percent of the week"
+          saved={ledger.taxBps > 0 ? String(ledger.taxBps / 100) : ""}
+          onChangeText={(text) => void persist({ ...ledger, taxBps: percentToBps(text) })}
+        />
       </Card>
 
       <Card>
@@ -447,8 +462,36 @@ function dollarsToCents(text: string): number {
   return Math.round(amount * 100);
 }
 
+/** "7.5" or "7.5%" is 750 basis points. Capped at 100%. */
 function percentToBps(text: string): number {
-  const amount = Number(text);
+  const amount = Number(text.replace(/[^0-9.]/g, ""));
   if (!Number.isFinite(amount) || amount < 0) return 0;
-  return Math.round(amount * 100);
+  return Math.min(10000, Math.round(amount * 100));
+}
+
+/** The number a box holds, ignoring a trailing "." or a "$" or "%". */
+function numberIn(text: string): number {
+  return Number(text.replace(/[^0-9.]/g, "") || "0");
+}
+
+/**
+ * A number box for a setting that saves as you type. It keeps exactly what was typed,
+ * so "7." can become "7.5". Before, the box showed the saved number back, the "." vanished,
+ * and typing 7.5 saved 75. It only takes the saved value when that is a different number.
+ */
+function SavedNumberField({ label, saved, onChangeText }: { label: string; saved: string; onChangeText: (text: string) => void }) {
+  const [text, setText] = useState(saved);
+  useEffect(() => {
+    setText((current) => (numberIn(current) === numberIn(saved) ? current : saved));
+  }, [saved]);
+  return (
+    <Field
+      label={label}
+      value={text}
+      onChangeText={(next) => {
+        setText(next);
+        onChangeText(next);
+      }}
+    />
+  );
 }

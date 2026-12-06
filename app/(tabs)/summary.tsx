@@ -179,8 +179,8 @@ export default function Summary() {
       />
       {range === "custom" ? (
         <View style={{ gap: 12 }}>
-          <DateStepper value={customStart} onChange={setCustomStart} />
-          <DateStepper value={customEnd} max={todayCivil()} onChange={setCustomEnd} />
+          <DateStepper label="From" value={customStart} onChange={setCustomStart} />
+          <DateStepper label="To" value={customEnd} max={todayCivil()} onChange={setCustomEnd} />
         </View>
       ) : null}
       <Card>

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { useNavigation } from "expo-router";
 import { formatMoney } from "../../calc/format";
 import { todayCivil } from "../../calc/dates";
 import type { Profile, Role } from "../../domain/types";
 import type { ShiftWrite } from "../../repo/repository";
+import { ask, tell } from "../../ui/dialogs";
 import {
   Button,
   CheckRow,
@@ -21,9 +22,9 @@ import {
 import { useTheme } from "../../ui/theme";
 import {
   applyRole,
-  createDraft,
   draftSignature,
   emptyLine,
+  newShiftDraft,
   nextLineKey,
   prepareShift,
   roleIsTouched,
@@ -39,6 +40,7 @@ export function ShiftForm({
   profile,
   roles,
   initial,
+  lastHoursMode,
   submitLabel,
   onSubmit,
   onDelete,
@@ -46,9 +48,12 @@ export function ShiftForm({
   profile: Profile;
   roles: Role[];
   initial?: ShiftDraft;
+  /** How the last shift's hours were entered, so a new form opens the same way. */
+  lastHoursMode?: ShiftDraft["hoursMode"];
   submitLabel: string;
   onSubmit: (write: ShiftWrite) => Promise<void>;
-  onDelete?: () => void;
+  /** The question to ask, and the delete itself. The form asks first, then lets the screen go without a discard prompt. */
+  onDelete?: { prompt: string; run: () => Promise<void> };
 }) {
   const { palette } = useTheme();
   const navigation = useNavigation() as {
@@ -58,10 +63,13 @@ export function ShiftForm({
     ) => () => void;
     dispatch: (action: unknown) => void;
   };
-  const [draft, setDraft] = useState<ShiftDraft>(() => initial ?? createDraft(profile, roles, todayCivil()));
+  const [draft, setDraft] = useState<ShiftDraft>(() => initial ?? newShiftDraft(profile, roles, { hoursMode: lastHoursMode }));
   const [submitted, setSubmitted] = useState(false);
   const initialSignature = useRef(draftSignature(draft));
+  /** True once the screen may close without asking: after a save, a delete, or a confirmed discard. */
   const saved = useRef(false);
+  /** Blocks a second Save while the first is still writing, so a double tap can't log the shift twice. */
+  const busy = useRef(false);
   const today = todayCivil();
   const prepared = useMemo(() => prepareShift(draft, profile, roles, today), [draft, profile, roles, today]);
   const role = roles.find((item) => item.id === draft.roleId);
@@ -71,14 +79,11 @@ export function ShiftForm({
     const sub = navigation.addListener("beforeRemove", (event) => {
       if (saved.current || !dirty) return;
       event.preventDefault();
-      Alert.alert("Discard this shift?", undefined, [
-        { text: "Keep editing", style: "cancel" },
-        {
-          text: "Discard",
-          style: "destructive",
-          onPress: () => navigation.dispatch(event.data?.action),
-        },
-      ]);
+      void ask({ title: "Discard this shift?", cancel: "Keep editing", confirm: "Discard", destructive: true }).then((discard) => {
+        if (!discard) return;
+        saved.current = true;
+        navigation.dispatch(event.data?.action);
+      });
     });
     return sub;
   }, [dirty, navigation]);
@@ -95,31 +100,46 @@ export function ShiftForm({
       apply(true);
       return;
     }
-    Alert.alert(usualTipOutQuestion(next), undefined, [
-      { text: "Keep mine", style: "cancel", onPress: () => patch({ roleId: next.id, orphanRoleName: null }) },
-      { text: "Use that", onPress: () => apply(true) },
-    ]);
+    void ask({ title: usualTipOutQuestion(next), cancel: "Keep mine", confirm: "Use that" }).then((useUsual) => {
+      if (useUsual) apply(true);
+      else patch({ roleId: next.id, orphanRoleName: null });
+    });
   }
 
   async function save() {
-    setSubmitted(true);
-    const result = prepareShift(draft, profile, roles, todayCivil());
-    if (!result.write) return;
-    if (result.warnings.length > 0) {
-      const accepted = await new Promise<boolean>((resolve) => {
-        Alert.alert("Check this shift", result.warnings.join("\n\n"), [
-          { text: "Go back", style: "cancel", onPress: () => resolve(false) },
-          { text: "Save it", onPress: () => resolve(true) },
-        ]);
-      });
-      if (!accepted || !result.write) return;
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      setSubmitted(true);
+      const result = prepareShift(draft, profile, roles, todayCivil());
+      const write = result.write;
+      if (!write) return;
+      if (result.warnings.length > 0) {
+        const accepted = await ask({ title: "Check this shift", message: result.warnings.join("\n\n"), cancel: "Go back", confirm: "Save it" });
+        if (!accepted) return;
+      }
+      saved.current = true;
+      try {
+        await onSubmit(write);
+      } catch (error) {
+        saved.current = false;
+        void tell("Could not save this shift", error instanceof Error ? error.message : "Nothing was changed.");
+      }
+    } finally {
+      busy.current = false;
     }
+  }
+
+  async function confirmDelete() {
+    if (!onDelete) return;
+    const yes = await ask({ title: onDelete.prompt, message: "This can’t be undone.", cancel: "Cancel", confirm: "Delete", destructive: true });
+    if (!yes) return;
     saved.current = true;
     try {
-      await onSubmit(result.write);
+      await onDelete.run();
     } catch (error) {
       saved.current = false;
-      Alert.alert("Could not save this shift", error instanceof Error ? error.message : "Nothing was changed.");
+      void tell("Could not delete this shift", error instanceof Error ? error.message : "Nothing was changed.");
     }
   }
 
@@ -394,7 +414,7 @@ export function ShiftForm({
           <Button label="Add a note" kind="secondary" onPress={() => patch({ notesOpen: true })} />
         )}
 
-        {onDelete ? <Button label="Delete shift" kind="danger" onPress={onDelete} /> : null}
+        {onDelete ? <Button label="Delete shift" kind="danger" onPress={() => void confirmDelete()} /> : null}
       </Screen>
     </KeyboardAvoidingView>
   );

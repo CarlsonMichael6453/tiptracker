@@ -298,7 +298,17 @@ export function CheckRow({ label, hint, checked, onPress }: { label: string; hin
   );
 }
 
-export function DateStepper({ value, onChange, max }: { value: string; onChange: (value: string) => void; max?: string }) {
+export function DateStepper({
+  value,
+  onChange,
+  max,
+  label = "Date",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  max?: string;
+  label?: string;
+}) {
   const { palette } = useTheme();
   const nextDisabled = max != null && compareCivil(value, max) >= 0;
   const [year, setYear] = useState("");
@@ -323,7 +333,7 @@ export function DateStepper({ value, onChange, max }: { value: string; onChange:
   }
   return (
     <View style={styles.field}>
-      <Text style={[styles.label, { color: palette.muted }]}>Date</Text>
+      <Text style={[styles.label, { color: palette.muted }]}>{label}</Text>
       <View style={styles.dateRow}>
         <Pressable accessibilityRole="button" accessibilityLabel="Previous day" onPress={() => onChange(addDays(value, -1))} style={[styles.step, { borderColor: palette.line }]}>
           <Text style={[styles.stepText, { color: palette.text }]}>‹</Text>

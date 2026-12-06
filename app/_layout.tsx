@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ActivityIndicator, View } from "react-native";
 import { Text } from "../src/ui/text";
 import { AppProvider, useApp } from "../src/state/AppState";
+import { DialogHost } from "../src/ui/dialogs";
 import { ReviewPrompt } from "../src/ui/ReviewPrompt";
 import { ThemeProvider, useTheme } from "../src/ui/theme";
 import { TourDemoProvider } from "../src/ui/TourDemo";
@@ -27,6 +28,8 @@ function Gate() {
       <TourProvider>
         <TourDemoProvider>{bootError ? <BootError message={bootError} /> : ready ? <Navigation /> : <BootLoading />}</TourDemoProvider>
       </TourProvider>
+      {/* Web only: React Native's Alert is silent in a browser, so questions are drawn here. */}
+      <DialogHost />
     </ThemeProvider>
   );
 }

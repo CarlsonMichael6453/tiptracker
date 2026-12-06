@@ -1,4 +1,5 @@
 import { resolveDouble, resolveMeal, type Meal } from "../../calc/classify";
+import { defaultShiftDate } from "../../calc/dates";
 import { formatClock, formatHoursPhrase, formatMoney, formatMoneyInput, formatPercent, formatPercentInput } from "../../calc/format";
 import { clockDurationMinutes, clockToMinutes, minutesToClock, parseDurationInput } from "../../calc/hours";
 import { parseMoney, parsePercent } from "../../calc/money";
@@ -77,6 +78,20 @@ export function createDraft(profile: Profile, roles: Role[], date: string): Shif
   const role = roles.find((item) => item.id === profile.lastRoleId) ?? roles[0] ?? null;
   const draft = blankDraft(date);
   return role ? applyRole(draft, role, profile, { copySaved: true }) : draft;
+}
+
+/**
+ * The form Log shift opens with. Before 4:00am the date is yesterday, so a close
+ * logged after midnight stays on the night it was worked. It opens on the same
+ * hours entry (start & end, or total hours) the last shift used.
+ */
+export function newShiftDraft(
+  profile: Profile,
+  roles: Role[],
+  options: { now?: Date; hoursMode?: ShiftDraft["hoursMode"] } = {},
+): ShiftDraft {
+  const draft = createDraft(profile, roles, defaultShiftDate(options.now ?? new Date()));
+  return options.hoursMode ? { ...draft, hoursMode: options.hoursMode } : draft;
 }
 
 export function draftFromShift(shift: ShiftRecord): ShiftDraft {
