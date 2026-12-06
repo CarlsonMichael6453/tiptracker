@@ -187,7 +187,7 @@ test("opens with no signal after one visit", async ({ page, context, browserName
   await context.setOffline(false);
 });
 
-test("backup, CSV, and restore work end to end", async ({ page, browser }) => {
+test("backup, CSV, and restore work end to end", async ({ page, browser, baseURL }) => {
   await setUp(page);
   await startShift(page, { hours: "6", tips: "180" });
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -217,7 +217,8 @@ test("backup, CSV, and restore work end to end", async ({ page, browser }) => {
   expect(csv).toHaveLength(2);
 
   // A different browser profile restores it, through the in-app question.
-  const fresh = await browser.newContext({ ...test.info().project.use });
+  const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = test.info().project.use;
+  const fresh = await browser.newContext({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL });
   const other = await fresh.newPage();
   await setUp(other);
   await other.goto(`${APP}settings`, { waitUntil: "domcontentloaded" });
