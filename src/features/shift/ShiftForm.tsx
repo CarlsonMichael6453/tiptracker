@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
-import { useNavigation } from "expo-router";
+import { usePreventRemove } from "expo-router";
 import { formatMoney } from "../../calc/format";
 import { todayCivil } from "../../calc/dates";
 import type { Profile, Role } from "../../domain/types";
@@ -56,18 +56,11 @@ export function ShiftForm({
   onDelete?: { prompt: string; run: () => Promise<void> };
 }) {
   const { palette } = useTheme();
-  const navigation = useNavigation() as {
-    addListener: (
-      event: "beforeRemove",
-      callback: (event: { preventDefault: () => void; data?: { action?: unknown } }) => void,
-    ) => () => void;
-    dispatch: (action: unknown) => void;
-  };
   const [draft, setDraft] = useState<ShiftDraft>(() => initial ?? newShiftDraft(profile, roles, { hoursMode: lastHoursMode }));
   const [submitted, setSubmitted] = useState(false);
   const initialSignature = useRef(draftSignature(draft));
   /** True once the screen may close without asking: after a save, a delete, or a confirmed discard. */
-  const saved = useRef(false);
+  const [leaving, setLeaving] = useState(false);
   /** Blocks a second Save while the first is still writing, so a double tap can't log the shift twice. */
   const busy = useRef(false);
   const today = todayCivil();
@@ -75,18 +68,22 @@ export function ShiftForm({
   const role = roles.find((item) => item.id === draft.roleId);
   const dirty = draftSignature(draft) !== initialSignature.current;
 
-  useEffect(() => {
-    const sub = navigation.addListener("beforeRemove", (event) => {
-      if (saved.current || !dirty) return;
-      event.preventDefault();
-      void ask({ title: "Discard this shift?", cancel: "Keep editing", confirm: "Discard", destructive: true }).then((discard) => {
-        if (!discard) return;
-        saved.current = true;
-        navigation.dispatch(event.data?.action);
-      });
+  // Expo Router 58 no longer sends the "beforeRemove" event this form listened for, so
+  // "Discard this shift?" never appeared on any platform. usePreventRemove is its replacement.
+  // On the web it also asks before the tab is closed or reloaded with a half-filled shift.
+  const disablePrevention = usePreventRemove(dirty && !leaving, ({ repeat }) => {
+    void ask({ title: "Discard this shift?", cancel: "Keep editing", confirm: "Discard", destructive: true }).then((discard) => {
+      if (!discard) return;
+      setLeaving(true);
+      repeat();
     });
-    return sub;
-  }, [dirty, navigation]);
+  });
+
+  /** Lets the screen close without the discard question, for a save or a delete. */
+  function allowLeaving() {
+    setLeaving(true);
+    disablePrevention();
+  }
 
   function patch(partial: Partial<ShiftDraft>) {
     setDraft((current) => ({ ...current, ...partial }));
@@ -118,11 +115,11 @@ export function ShiftForm({
         const accepted = await ask({ title: "Check this shift", message: result.warnings.join("\n\n"), cancel: "Go back", confirm: "Save it" });
         if (!accepted) return;
       }
-      saved.current = true;
+      allowLeaving();
       try {
         await onSubmit(write);
       } catch (error) {
-        saved.current = false;
+        setLeaving(false);
         void tell("Could not save this shift", error instanceof Error ? error.message : "Nothing was changed.");
       }
     } finally {
@@ -134,11 +131,11 @@ export function ShiftForm({
     if (!onDelete) return;
     const yes = await ask({ title: onDelete.prompt, message: "This can’t be undone.", cancel: "Cancel", confirm: "Delete", destructive: true });
     if (!yes) return;
-    saved.current = true;
+    allowLeaving();
     try {
       await onDelete.run();
     } catch (error) {
-      saved.current = false;
+      setLeaving(false);
       void tell("Could not delete this shift", error instanceof Error ? error.message : "Nothing was changed.");
     }
   }

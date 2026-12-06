@@ -9,17 +9,23 @@ const APP = "/tiptracker/";
 const shots = path.join(path.dirname(fileURLToPath(import.meta.url)), "output", "shots");
 fs.mkdirSync(shots, { recursive: true });
 
+/** A phone-size JPEG of the screen, kept in the phone-screenshots artifact. */
 async function shot(page, name) {
-  await page.screenshot({ path: path.join(shots, `${test.info().project.name}-${name}.png`) });
+  await page.screenshot({ path: path.join(shots, `${test.info().project.name}-${name}.jpg`), type: "jpeg", quality: 70, scale: "css" });
+}
+
+/** A text box by its label. Buttons such as the "Sales" tip-out base share some labels. */
+function field(page, label) {
+  return page.getByRole("textbox", { name: label, exact: true });
 }
 
 /** First visit: Welcome, Skip, Quick intro, then Home. */
 async function setUp(page) {
   await page.goto(APP);
   await page.getByRole("button", { name: "Skip", exact: true }).click();
-  await page.getByLabel("Name", { exact: true }).fill("Test night");
+  await field(page, "Name").fill("Test night");
   await page.getByRole("button", { name: "Server", exact: true }).click();
-  await page.getByLabel("Hourly wage", { exact: true }).fill("16.50");
+  await field(page, "Hourly wage").fill("16.50");
   await page.getByRole("button", { name: "That's me", exact: true }).click();
   await expect(page.getByRole("button", { name: "Log shift", exact: true })).toBeVisible();
 }
@@ -27,8 +33,8 @@ async function setUp(page) {
 /** Opens Log shift and types total hours and guest tips. */
 async function startShift(page, { hours, tips }) {
   await page.getByRole("button", { name: "Log shift", exact: true }).click();
-  await page.getByLabel("Hours", { exact: true }).fill(hours);
-  await page.getByLabel("Guest tips", { exact: true }).fill(tips);
+  await field(page, "Hours").fill(hours);
+  await field(page, "Guest tips").fill(tips);
 }
 
 function dialog(page) {
@@ -71,8 +77,8 @@ test("a slow night saves after the warning, and Delete works", async ({ page }) 
 
   // Spec fixture D: $20 in tips, $875 in sales at 4%, so the tip-out is bigger than the tips.
   await startShift(page, { hours: "5", tips: "20" });
-  await page.getByLabel("Percent", { exact: true }).fill("4");
-  await page.getByLabel("Sales", { exact: true }).fill("875");
+  await field(page, "Percent").fill("4");
+  await field(page, "Sales").fill("875");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog(page)).toContainText("Tip-out is more than your tips");
   await shot(page, "02-save-warning");
@@ -94,13 +100,13 @@ test("a slow night saves after the warning, and Delete works", async ({ page }) 
 test("leaving a half-filled shift asks first", async ({ page }) => {
   await setUp(page);
   await page.getByRole("button", { name: "Log shift", exact: true }).click();
-  await page.getByLabel("Hours", { exact: true }).fill("3");
+  await field(page, "Hours").fill("3");
 
   await pressBack(page);
   await expect(dialog(page)).toContainText("Discard this shift?");
   await shot(page, "05-discard-question");
   await dialog(page).getByRole("button", { name: "Keep editing", exact: true }).click();
-  await expect(page.getByLabel("Hours", { exact: true })).toHaveValue("3");
+  await expect(field(page, "Hours")).toHaveValue("3");
 
   await pressBack(page);
   await dialog(page).getByRole("button", { name: "Discard", exact: true }).click();
@@ -111,17 +117,17 @@ test("leaving a half-filled shift asks first", async ({ page }) => {
 test("switching role after typing asks which tip-out to use", async ({ page }) => {
   await setUp(page);
   await page.getByRole("button", { name: "Log shift", exact: true }).click();
-  await page.getByLabel("Hourly wage", { exact: true }).fill("18");
+  await field(page, "Hourly wage").fill("18");
   await page.getByRole("button", { name: "Bartender", exact: true }).click();
   await expect(dialog(page)).toContainText("Bartender usually has no tip-out. Use that?");
   await dialog(page).getByRole("button", { name: "Keep mine", exact: true }).click();
-  await expect(page.getByLabel("Hourly wage", { exact: true })).toHaveValue("18");
+  await expect(field(page, "Hourly wage")).toHaveValue("18");
 });
 
 test("Budget's tax percent keeps a decimal", async ({ page }) => {
   await setUp(page);
-  await page.goto(`${APP}budget`);
-  const percent = page.getByLabel("Percent of the week", { exact: true });
+  await page.goto(`${APP}budget`, { waitUntil: "domcontentloaded" });
+  const percent = field(page, "Percent of the week");
   await percent.pressSequentially("7.5", { delay: 80 });
   await expect(percent).toHaveValue("7.5");
   await expect(page.getByText(/Set aside 7\.5% of this week/)).toBeVisible();
@@ -155,7 +161,10 @@ test("two open tabs keep each other's shifts", async ({ page, context }) => {
   expect(await savedShiftCount(page)).toBe(2);
 });
 
-test("opens with no signal after one visit", async ({ page, context }) => {
+test("opens with no signal after one visit", async ({ page, context, browserName }) => {
+  // Playwright can only take a page offline under a service worker in Chromium. In WebKit,
+  // page.goto offline fails inside Playwright itself, so Safari is checked by hand on the phone.
+  test.skip(browserName === "webkit", "Playwright's offline mode doesn't run service workers in WebKit");
   await setUp(page);
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;

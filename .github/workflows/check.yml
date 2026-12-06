@@ -56,6 +56,16 @@ jobs:
       - name: Phone-size run in Chromium and WebKit
         working-directory: e2e
         run: npx playwright test -c playwright.config.mjs
+      - name: Print screenshots into the log (review aid)
+        if: always()
+        run: |
+          for f in e2e/output/shots/*.jpg; do
+            [ -f "$f" ] || continue
+            echo "=====BEGIN $(basename "$f")"; base64 "$f"; echo "=====END"
+          done
+          for f in $(find e2e/output/results -name 'error-context.md' 2>/dev/null); do
+            echo "=====CONTEXT $f"; head -c 6000 "$f"; echo; echo "=====ENDCONTEXT"
+          done
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
