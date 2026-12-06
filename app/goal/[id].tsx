@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { isCivilDate, todayCivil } from "../../src/calc/dates";
 import { formatMoneyInput } from "../../src/calc/format";
 import { goalPace, suggestHorizon, type GoalHorizon } from "../../src/calc/goals";
@@ -10,6 +10,7 @@ import type { GoalEntry, SavingsGoal } from "../../src/domain/types";
 import { addGoalEntry, deleteGoal, getGoal, listGoalEntries, updateGoal } from "../../src/repo/goals";
 import { useApp } from "../../src/state/AppState";
 import { Screen } from "../../src/ui/components";
+import { ask } from "../../src/ui/dialogs";
 import { useTheme } from "../../src/ui/theme";
 import { Text, TextInput } from "../../src/ui/text";
 
@@ -175,10 +176,21 @@ export default function GoalDetail() {
       <Pressable accessibilityRole="button" accessibilityLabel={goal.status === "archived" ? "Unarchive" : "Archive"} onPress={() => void updateGoal(db, goal.id, { status: goal.status === "archived" ? "active" : "archived" }).then(load)} style={secondary(palette.line)}>
         <Text style={{ color: palette.text, fontWeight: "700" }}>{goal.status === "archived" ? "Unarchive" : "Archive"}</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Delete goal" onPress={() => Alert.alert(`Delete ${goal.name}?`, "The saved history goes with it.", [
-        { text: "Cancel", style: "cancel" },
-        { text: "Delete goal", style: "destructive", onPress: () => { void deleteGoal(db, goal.id).then(() => router.back()); } },
-      ])} style={secondary(palette.danger)}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Delete goal"
+        onPress={() =>
+          void ask({ title: `Delete ${goal.name}?`, message: "The saved history goes with it.", cancel: "Cancel", confirm: "Delete goal", destructive: true }).then(
+            async (yes) => {
+              if (!yes) return;
+              await deleteGoal(db, goal.id);
+              if (router.canGoBack()) router.back();
+              else router.replace("/(tabs)/summary");
+            },
+          )
+        }
+        style={secondary(palette.danger)}
+      >
         <Text style={{ color: palette.danger, fontWeight: "700" }}>Delete goal</Text>
       </Pressable>
     </Screen>

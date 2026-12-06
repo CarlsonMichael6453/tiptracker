@@ -19,14 +19,19 @@ export function csvCell(value: string): string {
   return text;
 }
 
+/**
+ * Cash and card are blank when guest tips were entered as one total, and sales is blank
+ * when it wasn't entered, so a blank never reads as $0.
+ */
 export const SHIFT_CSV_HEADER =
-  "date,role,start,end,minutes,wage_per_hour,guest_tips,tip_share,tip_out,wage_earnings,take_home,notes";
+  "date,role,start,end,minutes,hours,wage_per_hour,wage_earnings,guest_tips,cash_tips,card_tips,tip_share,sales,tip_out,net_tips,take_home,notes";
 
 /** Oldest first, so the file reads like a notebook. All money in dollars. */
 export function shiftsToCsv(shifts: ShiftRecord[]): string {
   const sorted = [...shifts].sort((a, b) => a.shiftDate.localeCompare(b.shiftDate) || a.createdAt.localeCompare(b.createdAt));
   const lines = [SHIFT_CSV_HEADER];
   for (const shift of sorted) {
+    const split = shift.tipsMode === "split";
     lines.push(
       [
         shift.shiftDate,
@@ -34,11 +39,16 @@ export function shiftsToCsv(shifts: ShiftRecord[]): string {
         shift.startMinutes === null ? "" : formatClock(shift.startMinutes),
         shift.endMinutes === null ? "" : formatClock(shift.endMinutes),
         String(shift.durationMinutes),
+        (shift.durationMinutes / 60).toFixed(2),
         centsToPlain(shift.wageCents),
-        centsToPlain(shift.guestTipsCents),
-        centsToPlain(shift.tipShareCents),
-        centsToPlain(shift.tipOutTotalCents),
         centsToPlain(shift.wageEarningsCents),
+        centsToPlain(shift.guestTipsCents),
+        split ? centsToPlain(shift.cashTipsCents ?? 0) : "",
+        split ? centsToPlain(shift.cardTipsCents ?? 0) : "",
+        centsToPlain(shift.tipShareCents),
+        shift.salesCents == null ? "" : centsToPlain(shift.salesCents),
+        centsToPlain(shift.tipOutTotalCents),
+        centsToPlain(shift.netTipsCents),
         centsToPlain(shift.takeHomeCents),
         csvCell(shift.notes ?? ""),
       ].join(","),

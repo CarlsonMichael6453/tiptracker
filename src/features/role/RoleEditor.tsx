@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { formatPercentInput } from "../../calc/format";
 import { formatMoneyInput } from "../../calc/format";
 import { parseMoney, parsePercent } from "../../calc/money";
@@ -7,6 +7,7 @@ import type { TipOutKind } from "../../calc/shift";
 import type { Posture, Role } from "../../domain/types";
 import type { RoleTipOutWrite } from "../../repo/repository";
 import { Button, Chips, ErrorList, Field, Screen, Segment } from "../../ui/components";
+import { ask } from "../../ui/dialogs";
 import { useTheme } from "../../ui/theme";
 import { Text } from "../../ui/text";
 
@@ -87,12 +88,7 @@ export function RoleEditor({
     if (unique.length > 0) return;
     const high = written.some((line) => (line.basisPoints ?? 0) > 2000);
     if (high) {
-      const accepted = await new Promise<boolean>((resolve) => {
-        Alert.alert("That’s a high tip-out percent. Save it if it’s right.", undefined, [
-          { text: "Go back", style: "cancel", onPress: () => resolve(false) },
-          { text: "Save it", onPress: () => resolve(true) },
-        ]);
-      });
+      const accepted = await ask({ title: "That’s a high tip-out percent. Save it if it’s right.", cancel: "Go back", confirm: "Save it" });
       if (!accepted) return;
     }
     try {

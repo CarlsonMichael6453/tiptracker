@@ -11,34 +11,21 @@ import { useApp } from "../../src/state/AppState";
 import { Button, Card, Chips, Muted, Screen, Title } from "../../src/ui/components";
 import { useTheme } from "../../src/ui/theme";
 import { Text } from "../../src/ui/text";
+import { shareOrDownload } from "../../src/web/browser";
 
 type WebGlobals = typeof globalThis & {
-  document?: { createElement: (tag: string) => { href: string; download: string; click: () => void } };
-  Blob?: new (parts: string[], options?: { type: string }) => object;
-  URL?: { createObjectURL: (blob: object) => string; revokeObjectURL: (url: string) => void };
   open?: (url?: string, target?: string) => { document: { write: (html: string) => void; close: () => void }; focus: () => void; print: () => void } | null;
 };
 
-/** Browser-only file download. Native has no share-sheet dependency in this app, so it shows copyable text instead. */
-function downloadOnWeb(text: string, filename: string, mime: string): boolean {
-  if (Platform.OS !== "web") return false;
-  const g = globalThis as WebGlobals;
-  if (!g.document || !g.Blob || !g.URL) return false;
-  const url = g.URL.createObjectURL(new g.Blob([text], { type: mime }));
-  const link = g.document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  g.URL.revokeObjectURL(url);
-  return true;
-}
-
-/** Opens a clean page in a new tab and the print box. Falls back to saving the page as a file when the browser blocks the tab. */
-function printOnWeb(html: string, filename: string): boolean {
+/**
+ * Opens a clean page in a new tab and the print box. When the browser blocks the tab, the page
+ * goes to the share sheet (or downloads) instead, the same way backups and CSVs do.
+ */
+async function printOnWeb(html: string, filename: string): Promise<boolean> {
   if (Platform.OS !== "web") return false;
   const g = globalThis as WebGlobals;
   const win = g.open ? g.open("", "_blank") : null;
-  if (!win) return downloadOnWeb(html, filename, "text/html;charset=utf-8");
+  if (!win) return (await shareOrDownload(html, filename, "text/html;charset=utf-8")) !== "unavailable";
   win.document.write(html);
   win.document.close();
   win.focus();
@@ -212,7 +199,10 @@ export default function YearEndReport() {
               kind="secondary"
               onPress={() => {
                 const csv = yearShiftsToCsv(shifts ?? [], year);
-                if (!downloadOnWeb(csv, yearCsvFilename(profileName, year), "text/csv;charset=utf-8")) setCopyText(csv);
+                // Phones get the share sheet (Save to Files, Mail). Native builds show the text to copy.
+                void shareOrDownload(csv, yearCsvFilename(profileName, year), "text/csv;charset=utf-8").then((result) => {
+                  if (result === "unavailable") setCopyText(csv);
+                });
               }}
             />
             {Platform.OS === "web" ? (

@@ -1,13 +1,17 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import Constants from "expo-constants";
 import { formatClock, formatHoursPhrase, formatMoneyInput } from "../../src/calc/format";
 import { parseMoney } from "../../src/calc/money";
 import { backupFilename, parseBackup } from "../../src/calc/backup";
+import { lastBackupLabel } from "../../src/calc/backupNudge";
+import { todayCivil } from "../../src/calc/dates";
 import { shiftsToCsv } from "../../src/calc/shiftExport";
 import type { Role } from "../../src/domain/types";
 import { exportBackup, importBackup } from "../../src/repo/backup";
+import { markBackedUp, readLastBackup } from "../../src/repo/backupState";
+import { shareOrDownload } from "../../src/web/browser";
 import {
   countShifts,
   deleteAllShifts,
@@ -23,6 +27,7 @@ import { AppearancePicker } from "../../src/ui/AppearancePicker";
 import { GoalStylePicker } from "../../src/ui/GoalMark";
 import { AppearanceType } from "../../src/ui/AppearanceType";
 import { Button, Card, ErrorList, Field, Muted, Screen, Title, useScreenScroll, WeekStartPicker } from "../../src/ui/components";
+import { ask } from "../../src/ui/dialogs";
 import { useWorkingProfile } from "../../src/ui/TourDemo";
 import { TourAnchor, useTour } from "../../src/ui/TourLayer";
 import {
@@ -61,6 +66,7 @@ function SettingsContent() {
   const [pasteText, setPasteText] = useState("");
   const [showPaste, setShowPaste] = useState(false);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
+  const [lastBackup, setLastBackup] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [wage, setWage] = useState("");
   const [weekStartsOn, setWeekStartsOn] = useState(3);
@@ -129,7 +135,9 @@ function SettingsContent() {
 
   const loadRoles = useCallback(async () => {
     if (!db || !activeProfile) return;
-    setRoles(await listRoles(db, activeProfile.id));
+    const [nextRoles, backedUp] = await Promise.all([listRoles(db, activeProfile.id), readLastBackup(db)]);
+    setRoles(nextRoles);
+    setLastBackup(backedUp);
   }, [db, activeProfile]);
 
   useFocusEffect(
@@ -174,50 +182,57 @@ function SettingsContent() {
 
   const confirmDeleteShifts = async () => {
     const count = await countShifts(database, profile.id);
-    Alert.alert(`Delete all ${count} ${count === 1 ? "shift" : "shifts"} on ${profile.name}? This can’t be undone.`, undefined, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete shifts",
-        style: "destructive",
-        onPress: () => {
-          void deleteAllShifts(database, profile.id);
-        },
-      },
-    ]);
+    const yes = await ask({
+      title: `Delete all ${count} ${count === 1 ? "shift" : "shifts"} on ${profile.name}?`,
+      message: "This can’t be undone.",
+      cancel: "Cancel",
+      confirm: "Delete shifts",
+      destructive: true,
+    });
+    if (!yes) return;
+    await deleteAllShifts(database, profile.id);
+    await reload();
   };
 
-  const confirmDeleteProfile = () => {
+  const confirmDeleteProfile = async () => {
     if (profile.id === TOUR_GUEST_ID) return;
-    Alert.alert(
-      `Delete ${profile.name}, its roles, and its shifts? This can’t be undone.`,
-      undefined,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete profile",
-          style: "destructive",
-          onPress: () => {
-            void deleteProfile(database, profile.id).then(async () => {
-              await reload();
-              router.replace("/");
-            });
-          },
-        },
-      ],
-    );
-  }
+    const yes = await ask({
+      title: `Delete ${profile.name}, its roles, and its shifts?`,
+      message: "This can’t be undone.",
+      cancel: "Cancel",
+      confirm: "Delete profile",
+      destructive: true,
+    });
+    if (!yes) return;
+    await deleteProfile(database, profile.id);
+    await reload();
+    router.replace("/");
+  };
 
   const saveBackup = async () => {
     setBackupMessage(null);
     const json = await exportBackup(database);
     const filename = backupFilename();
-    const downloaded = downloadFileOnWeb(json, filename, "application/json;charset=utf-8");
-    if (downloaded) {
-      setBackupText(null);
-      setBackupMessage(`Downloaded ${filename}.`);
+    const result = await shareOrDownload(json, filename, "application/json;charset=utf-8");
+    if (result === "unavailable") {
+      setBackupText(json);
       return;
     }
-    setBackupText(json);
+    setBackupText(null);
+    if (result === "cancelled") return;
+    const today = todayCivil();
+    await markBackedUp(database, today);
+    setLastBackup(today);
+    setBackupMessage(
+      result === "shared" ? `Saved ${filename}. Keep it somewhere other than this phone, like Files or your email.` : `Downloaded ${filename}.`,
+    );
+  };
+
+  const makeCsv = async () => {
+    const csv = shiftsToCsv(await listShifts(database, profile.id));
+    const result = await shareOrDownload(csv, csvFilename(profile.name), "text/csv;charset=utf-8");
+    // Phones' native builds have no file sharing here yet, so they get the text to copy.
+    setExportText(result === "unavailable" ? csv : null);
   };
 
   const applyBackup = async (json: string) => {
@@ -347,17 +362,8 @@ function SettingsContent() {
             ? "A CSV is this profile’s shifts. A backup is everything: profiles, roles, shifts, bills, envelopes, goals, pay stubs, and settings. Shifts live only in this browser, so a copy elsewhere is the only backup."
             : "A CSV is this profile’s shifts, as text you can copy. A backup is everything: profiles, roles, shifts, bills, envelopes, goals, pay stubs, and settings. Shifts live only on this phone, so a copy elsewhere is the only backup."}
         </Muted>
-        <Button
-          label="Make a CSV of my shifts"
-          kind="secondary"
-          onPress={() => {
-            void listShifts(database, profile.id).then((shifts) => {
-              const csv = shiftsToCsv(shifts);
-              setExportText(csv);
-              downloadFileOnWeb(csv, csvFilename(profile.name), "text/csv;charset=utf-8");
-            });
-          }}
-        />
+        <Muted>{lastBackupLabel(lastBackup)}</Muted>
+        <Button label="Make a CSV of my shifts" kind="secondary" onPress={() => void makeCsv()} />
         {exportText ? (
           <Text selectable style={{ color: palette.text, fontSize: 12 }}>
             {exportText}
@@ -388,7 +394,7 @@ function SettingsContent() {
       </Card>
 
       <Button label="Delete all shifts on this profile" kind="danger" onPress={() => void confirmDeleteShifts()} />
-      <Button label="Delete this profile" kind="danger" onPress={confirmDeleteProfile} />
+      <Button label="Delete this profile" kind="danger" onPress={() => void confirmDeleteProfile()} />
 
       <Card>
         <Text style={{ color: palette.text, fontSize: 18, fontWeight: "700" }}>All profiles</Text>
@@ -455,25 +461,6 @@ function csvFilename(profileName: string): string {
   return `apron-pocket-${safe}-${day}.csv`;
 }
 
-/** Browser-only file download. Native has no share-sheet dependency in this app, so it shows copyable text instead. */
-function downloadFileOnWeb(text: string, filename: string, mime: string): boolean {
-  if (Platform.OS !== "web") return false;
-  const g = globalThis as typeof globalThis & {
-    document?: { createElement: (tag: string) => { href: string; download: string; click: () => void } };
-    Blob?: new (parts: string[], options?: { type: string }) => object;
-    URL?: { createObjectURL: (blob: object) => string; revokeObjectURL: (url: string) => void };
-  };
-  if (!g.document || !g.Blob || !g.URL) return false;
-  const blob = new g.Blob([text], { type: mime });
-  const url = g.URL.createObjectURL(blob);
-  const link = g.document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  g.URL.revokeObjectURL(url);
-  return true;
-}
-
 function pickTextFileOnWeb(): Promise<string | null> {
   if (Platform.OS !== "web") return Promise.resolve(null);
   const web = globalThis as unknown as {
@@ -514,18 +501,16 @@ function pickTextFileOnWeb(): Promise<string | null> {
 }
 
 function confirmReplaceWithBackup(onYes: () => void): void {
-  const title = "Replace everything with this backup?";
-  const message =
-    "This removes every profile, shift, goal, bill, and pay stub that’s here now, then loads the backup. Apron Pocket does not keep a copy of what is here now.";
-  const web = globalThis as typeof globalThis & { confirm?: (text: string) => boolean };
-  if (Platform.OS === "web" && typeof web.confirm === "function") {
-    if (web.confirm(`${title}\n\n${message}`)) onYes();
-    return;
-  }
-  Alert.alert(title, message, [
-    { text: "Cancel", style: "cancel" },
-    { text: "Replace everything", style: "destructive", onPress: onYes },
-  ]);
+  void ask({
+    title: "Replace everything with this backup?",
+    message:
+      "This removes every profile, shift, goal, bill, and pay stub that’s here now, then loads the backup. Apron Pocket does not keep a copy of what is here now.",
+    cancel: "Cancel",
+    confirm: "Replace everything",
+    destructive: true,
+  }).then((yes) => {
+    if (yes) onYes();
+  });
 }
 
 function postureLabel(posture: Role["posture"]): string {

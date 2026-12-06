@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Pressable } from "react-native";
+import { Pressable } from "react-native";
 import { formatHours } from "../../src/calc/payStub";
 import { speakMoney } from "../../src/calc/tipJar";
 import type { PayStub } from "../../src/domain/types";
 import { deletePayStub, getPayStub } from "../../src/repo/payStubs";
 import { useApp } from "../../src/state/AppState";
 import { Screen } from "../../src/ui/components";
+import { ask } from "../../src/ui/dialogs";
 import { useTheme } from "../../src/ui/theme";
 import { Text } from "../../src/ui/text";
 
@@ -42,16 +43,14 @@ export default function PayStubDetail() {
         accessibilityRole="button"
         accessibilityLabel="Delete pay stub"
         onPress={() =>
-          Alert.alert("Delete this pay stub?", "The saved numbers go with it.", [
-            { text: "Cancel", style: "cancel" },
-            {
-              text: "Delete stub",
-              style: "destructive",
-              onPress: () => {
-                void deletePayStub(db, stub.id).then(() => router.back());
-              },
+          void ask({ title: "Delete this pay stub?", message: "The saved numbers go with it.", cancel: "Cancel", confirm: "Delete stub", destructive: true }).then(
+            async (yes) => {
+              if (!yes) return;
+              await deletePayStub(db, stub.id);
+              if (router.canGoBack()) router.back();
+              else router.replace("/stub");
             },
-          ])
+          )
         }
         style={{ minHeight: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: palette.danger }}
       >

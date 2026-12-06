@@ -1,6 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert } from "react-native";
 import { formatWeekdayDate } from "../../../src/calc/dates";
 import { ShiftForm } from "../../../src/features/shift/ShiftForm";
 import { draftFromShift } from "../../../src/features/shift/model";
@@ -50,17 +49,12 @@ export default function EditShift() {
         await reload();
         router.replace(`/shift/${shift.id}`);
       }}
-      onDelete={() => {
-        Alert.alert(`Delete the ${shift.roleName} shift on ${formatWeekdayDate(shift.shiftDate)}? This can’t be undone.`, undefined, [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Delete",
-            style: "destructive",
-            onPress: () => {
-              void deleteShift(db, shift.id).then(() => router.replace("/(tabs)/history"));
-            },
-          },
-        ]);
+      onDelete={{
+        prompt: `Delete the ${shift.roleName} shift on ${formatWeekdayDate(shift.shiftDate)}?`,
+        run: async () => {
+          await deleteShift(db, shift.id);
+          router.replace("/(tabs)/history");
+        },
       }}
     />
   );

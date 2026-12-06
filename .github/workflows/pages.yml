@@ -32,9 +32,11 @@ jobs:
         env:
           CI: true
           EXPO_NO_TELEMETRY: "1"
-      - name: Bust a stale home-screen cache, then add the SPA fallback
+      - name: Stamp the build, then add the SPA fallback
         run: |
-          sed -i "s/tiptracker-build-id/${GITHUB_SHA}/g" dist/index.html
+          # The page reloads itself when version.json names a newer build, and the offline
+          # worker (sw.js) keeps one cache per build, so both get the commit.
+          sed -i "s/tiptracker-build-id/${GITHUB_SHA}/g" dist/index.html dist/sw.js
           printf '%s\n' "{\"build\":\"${GITHUB_SHA}\"}" > dist/version.json
           cp dist/index.html dist/404.html
       - name: Setup Pages

@@ -58,12 +58,24 @@ describe("shift CSV export", () => {
     const lines = csv.split("\n");
     expect(lines[0]).toBe(SHIFT_CSV_HEADER);
     expect(lines).toHaveLength(3);
-    expect(lines[1]).toBe("2026-11-20,Server,5:00pm,11:30pm,390,5.00,200.00,0.00,45.00,32.50,187.50,");
+    expect(lines[1]).toBe("2026-11-20,Server,5:00pm,11:30pm,390,6.50,5.00,32.50,200.00,,,0.00,900.00,45.00,155.00,187.50,");
     expect(lines[2].endsWith('"Slow, rainy"')).toBe(true);
   });
 
   test("leaves times blank when a shift only has a duration", () => {
     const row = shiftsToCsv([shift({ startMinutes: null, endMinutes: null })]).split("\n")[1];
     expect(row.split(",").slice(2, 4)).toEqual(["", ""]);
+  });
+
+  test("splits cash and card when they were entered, and leaves sales blank when it wasn't", () => {
+    const row = shiftsToCsv([
+      shift({ tipsMode: "split", tipsTotalCents: null, cashTipsCents: 4000, cardTipsCents: 16000, salesCents: null }),
+    ]).split("\n")[1];
+    const cells = row.split(",");
+    const at = (name: string) => cells[SHIFT_CSV_HEADER.split(",").indexOf(name)];
+    expect(at("cash_tips")).toBe("40.00");
+    expect(at("card_tips")).toBe("160.00");
+    expect(at("sales")).toBe("");
+    expect(at("net_tips")).toBe("155.00");
   });
 });

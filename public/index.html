@@ -18,16 +18,23 @@
     <script>
       (function () {
         var build = "tiptracker-build-id";
+        // The deploy workflow swaps the placeholder above for the commit. A deployed build keeps
+        // its own files for opening with no signal (sw.js). The dev server clears any worker instead.
+        var deployed = build.indexOf("tiptracker-") !== 0;
         try {
           if ("serviceWorker" in navigator) {
-            navigator.serviceWorker.getRegistrations().then(function (regs) {
-              regs.forEach(function (reg) { reg.unregister(); });
-            });
-          }
-          if (window.caches && caches.keys) {
-            caches.keys().then(function (keys) {
-              keys.forEach(function (key) { caches.delete(key); });
-            });
+            if (deployed) {
+              navigator.serviceWorker.register("/tiptracker/sw.js", { scope: "/tiptracker/" }).catch(function () {});
+            } else {
+              navigator.serviceWorker.getRegistrations().then(function (regs) {
+                regs.forEach(function (reg) { reg.unregister(); });
+              });
+              if (window.caches && caches.keys) {
+                caches.keys().then(function (keys) {
+                  keys.forEach(function (key) { caches.delete(key); });
+                });
+              }
+            }
           }
           var seen = localStorage.getItem("tiptracker.build");
           if (seen !== build) {

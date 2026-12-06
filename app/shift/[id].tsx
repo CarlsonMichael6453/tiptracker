@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { doubleSource, mealSource, resolveDouble, resolveMeal } from "../../src/calc/classify";
 import { formatClock, formatHoursPhrase, formatMoney, formatPercent, formatRate, formatTipPercent } from "../../src/calc/format";
 import { formatWeekdayDate } from "../../src/calc/dates";
@@ -10,6 +10,7 @@ import type { ShiftRecord } from "../../src/domain/types";
 import { deleteShift, getShift } from "../../src/repo/repository";
 import { useApp } from "../../src/state/AppState";
 import { Button, Card, Muted, Screen, Title } from "../../src/ui/components";
+import { ask } from "../../src/ui/dialogs";
 import { useTheme } from "../../src/ui/theme";
 import { Text } from "../../src/ui/text";
 
@@ -65,18 +66,19 @@ export default function ShiftDetail() {
           settlement: shift.tipOutSettlement,
         })
       : null;
-  function confirmDelete() {
-    Alert.alert(`Delete the ${record.roleName} shift on ${formatWeekdayDate(record.shiftDate)}? This can’t be undone.`, undefined, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => {
-          if (!db) return;
-          void deleteShift(db, record.id).then(() => router.back());
-        },
-      },
-    ]);
+  async function confirmDelete() {
+    const yes = await ask({
+      title: `Delete the ${record.roleName} shift on ${formatWeekdayDate(record.shiftDate)}?`,
+      message: "This can’t be undone.",
+      cancel: "Cancel",
+      confirm: "Delete",
+      destructive: true,
+    });
+    if (!yes || !db) return;
+    await deleteShift(db, record.id);
+    // A refreshed or bookmarked page has nothing to go back to.
+    if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)/history");
   }
 
   return (
@@ -147,7 +149,7 @@ export default function ShiftDetail() {
         </Card>
       ) : null}
       <Button label="Edit" onPress={() => router.push(`/shift/edit/${shift.id}`)} />
-      <Button label="Delete" kind="danger" onPress={confirmDelete} />
+      <Button label="Delete" kind="danger" onPress={() => void confirmDelete()} />
     </Screen>
   );
 }

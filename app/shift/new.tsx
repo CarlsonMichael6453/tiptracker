@@ -1,21 +1,27 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ShiftForm } from "../../src/features/shift/ShiftForm";
-import type { Role } from "../../src/domain/types";
+import type { Role, ShiftRecord } from "../../src/domain/types";
 import { requestReviewMoment } from "../../src/feedback/reviewBus";
 import { shouldAskAfterShiftCount } from "../../src/feedback/message";
-import { countShifts, listRoles, saveNewShift } from "../../src/repo/repository";
+import { countShifts, listRoles, listShifts, saveNewShift } from "../../src/repo/repository";
 import { useApp } from "../../src/state/AppState";
 import { Muted, Screen } from "../../src/ui/components";
 
 export default function NewShift() {
   const { db, activeProfile, reload } = useApp();
   const [roles, setRoles] = useState<Role[] | null>(null);
+  const [lastHoursMode, setLastHoursMode] = useState<ShiftRecord["hoursMode"] | undefined>(undefined);
 
   useFocusEffect(
     useCallback(() => {
       if (!db || !activeProfile) return;
-      void listRoles(db, activeProfile.id).then(setRoles);
+      void Promise.all([listRoles(db, activeProfile.id), listShifts(db, activeProfile.id)]).then(([nextRoles, shifts]) => {
+        // The most recently logged shift, not the latest date, says how hours were last entered.
+        const newest = shifts.reduce<ShiftRecord | null>((best, shift) => (!best || shift.createdAt > best.createdAt ? shift : best), null);
+        setLastHoursMode(newest?.hoursMode);
+        setRoles(nextRoles);
+      });
     }, [db, activeProfile]),
   );
 
@@ -32,6 +38,7 @@ export default function NewShift() {
     <ShiftForm
       profile={activeProfile}
       roles={roles}
+      lastHoursMode={lastHoursMode}
       submitLabel="Save"
       onSubmit={async (write) => {
         const id = await saveNewShift(db, write);

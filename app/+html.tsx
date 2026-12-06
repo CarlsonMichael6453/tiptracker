@@ -32,16 +32,22 @@ export default function Root({ children }: PropsWithChildren) {
           dangerouslySetInnerHTML={{
             __html: `(function () {
               var build = "tiptracker-build-id";
+              // Same as public/index.html: only a deployed build registers the offline worker.
+              var deployed = build.indexOf("tiptracker-") !== 0;
               try {
                 if ("serviceWorker" in navigator) {
-                  navigator.serviceWorker.getRegistrations().then(function (regs) {
-                    regs.forEach(function (reg) { reg.unregister(); });
-                  });
-                }
-                if (window.caches && caches.keys) {
-                  caches.keys().then(function (keys) {
-                    keys.forEach(function (key) { caches.delete(key); });
-                  });
+                  if (deployed) {
+                    navigator.serviceWorker.register("/tiptracker/sw.js", { scope: "/tiptracker/" }).catch(function () {});
+                  } else {
+                    navigator.serviceWorker.getRegistrations().then(function (regs) {
+                      regs.forEach(function (reg) { reg.unregister(); });
+                    });
+                    if (window.caches && caches.keys) {
+                      caches.keys().then(function (keys) {
+                        keys.forEach(function (key) { caches.delete(key); });
+                      });
+                    }
+                  }
                 }
                 var seen = localStorage.getItem("tiptracker.build");
                 if (seen !== build) {
