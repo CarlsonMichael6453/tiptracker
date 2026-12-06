@@ -28,7 +28,8 @@ jobs:
         run: npm run typecheck
 
   phone:
-    runs-on: ubuntu-latest
+    # Playwright's browser dependencies are packaged for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -50,7 +51,7 @@ jobs:
           cp -r dist site/tiptracker
       - name: Install Playwright
         run: |
-          npm install --no-save @playwright/test@1.49.1
+          npm install --no-save @playwright/test@1.63.0
           npx playwright install --with-deps chromium webkit
       - name: Phone-size run in Chromium and WebKit
         working-directory: e2e
