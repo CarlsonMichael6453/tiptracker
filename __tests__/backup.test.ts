@@ -68,7 +68,7 @@ function shiftWrite(profileId: string, roleId: string, over: Partial<ShiftWrite>
 async function seed() {
   const db = createMemoryWebDatabase();
   const profileId = await createProfile(db, {
-    name: "Olive Garden",
+    name: "Main job",
     wageCents: 1650,
     weekStartsOn: 3,
     usualRoleName: "Server",

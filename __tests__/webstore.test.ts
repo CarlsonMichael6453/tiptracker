@@ -7,7 +7,7 @@ describe("browser ledger", () => {
   test("a saved shift is still there after the document is reloaded", async () => {
     const db = createMemoryWebDatabase();
     const profileId = await web.createProfile(db, {
-      name: "Olive Garden",
+      name: "Main job",
       wageCents: 1650,
       weekStartsOn: 3,
       usualRoleName: "Server",
@@ -72,7 +72,7 @@ describe("browser ledger", () => {
   test("deleting a role keeps the name on old shifts", async () => {
     const db = createMemoryWebDatabase();
     const profileId = await web.createProfile(db, {
-      name: "Olive Garden",
+      name: "Main job",
       wageCents: 1650,
       weekStartsOn: 3,
       usualRoleName: "Server",
@@ -125,7 +125,7 @@ describe("browser ledger", () => {
   test("two roles cannot share a name", async () => {
     const db = createMemoryWebDatabase();
     const profileId = await web.createProfile(db, {
-      name: "Olive Garden",
+      name: "Main job",
       wageCents: 1650,
       weekStartsOn: 3,
       usualRoleName: "Server",
