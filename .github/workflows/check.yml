@@ -1,0 +1,64 @@
+name: Check
+
+# Runs on pull requests, before anything reaches the live site.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Typecheck
+        run: npm run typecheck
+
+  phone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the web copy
+        run: npx expo export --platform web --output-dir dist
+        env:
+          CI: true
+          EXPO_NO_TELEMETRY: "1"
+      - name: Stamp it the way the deploy does
+        run: |
+          sed -i "s/tiptracker-build-id/${GITHUB_SHA}/g" dist/index.html dist/sw.js
+          printf '%s\n' "{\"build\":\"${GITHUB_SHA}\"}" > dist/version.json
+          cp dist/index.html dist/404.html
+          mkdir -p site
+          cp -r dist site/tiptracker
+      - name: Install Playwright
+        run: |
+          npm install --no-save @playwright/test@1.49.1
+          npx playwright install --with-deps chromium webkit
+      - name: Phone-size run in Chromium and WebKit
+        working-directory: e2e
+        run: npx playwright test -c playwright.config.mjs
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-screenshots
+          path: e2e/output
+          retention-days: 14
