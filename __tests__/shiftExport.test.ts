@@ -1,4 +1,4 @@
-import { centsToPlain, csvCell, shiftsToCsv, shiftYears, SHIFT_CSV_HEADER } from "../src/calc/shiftExport";
+import { centsToPlain, csvCell, shiftsToCsv, SHIFT_CSV_HEADER } from "../src/calc/shiftExport";
 import type { ShiftRecord } from "../src/domain/types";
 
 function shift(over: Partial<ShiftRecord>): ShiftRecord {
@@ -77,10 +77,5 @@ describe("shift CSV export", () => {
     expect(at("card_tips")).toBe("160.00");
     expect(at("sales")).toBe("");
     expect(at("net_tips")).toBe("155.00");
-  });
-
-  test("lists the years that have shifts, newest first", () => {
-    expect(shiftYears([{ shiftDate: "2025-12-31" }, { shiftDate: "2026-01-02" }, { shiftDate: "2026-11-20" }])).toEqual(["2026", "2025"]);
-    expect(shiftYears([])).toEqual([]);
   });
 });

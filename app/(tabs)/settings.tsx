@@ -7,7 +7,7 @@ import { parseMoney } from "../../src/calc/money";
 import { backupFilename, parseBackup } from "../../src/calc/backup";
 import { lastBackupLabel } from "../../src/calc/backupNudge";
 import { todayCivil } from "../../src/calc/dates";
-import { shiftsToCsv, shiftYears } from "../../src/calc/shiftExport";
+import { shiftsToCsv } from "../../src/calc/shiftExport";
 import type { Role } from "../../src/domain/types";
 import { exportBackup, importBackup } from "../../src/repo/backup";
 import { markBackedUp, readLastBackup } from "../../src/repo/backupState";
@@ -26,7 +26,7 @@ import { resolveGoalStyle } from "../../src/calc/goalStyle";
 import { AppearancePicker } from "../../src/ui/AppearancePicker";
 import { GoalStylePicker } from "../../src/ui/GoalMark";
 import { AppearanceType } from "../../src/ui/AppearanceType";
-import { Button, Card, Chips, ErrorList, Field, Muted, Screen, Title, useScreenScroll, WeekStartPicker } from "../../src/ui/components";
+import { Button, Card, ErrorList, Field, Muted, Screen, Title, useScreenScroll, WeekStartPicker } from "../../src/ui/components";
 import { ask } from "../../src/ui/dialogs";
 import { useWorkingProfile } from "../../src/ui/TourDemo";
 import { TourAnchor, useTour } from "../../src/ui/TourLayer";
@@ -67,8 +67,6 @@ function SettingsContent() {
   const [showPaste, setShowPaste] = useState(false);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [lastBackup, setLastBackup] = useState<string | null>(null);
-  const [years, setYears] = useState<string[]>([]);
-  const [csvYear, setCsvYear] = useState("all");
   const [name, setName] = useState("");
   const [wage, setWage] = useState("");
   const [weekStartsOn, setWeekStartsOn] = useState(3);
@@ -137,9 +135,8 @@ function SettingsContent() {
 
   const loadRoles = useCallback(async () => {
     if (!db || !activeProfile) return;
-    const [nextRoles, shifts, backedUp] = await Promise.all([listRoles(db, activeProfile.id), listShifts(db, activeProfile.id), readLastBackup(db)]);
+    const [nextRoles, backedUp] = await Promise.all([listRoles(db, activeProfile.id), readLastBackup(db)]);
     setRoles(nextRoles);
-    setYears(shiftYears(shifts));
     setLastBackup(backedUp);
   }, [db, activeProfile]);
 
@@ -232,10 +229,8 @@ function SettingsContent() {
   };
 
   const makeCsv = async () => {
-    const shifts = await listShifts(database, profile.id);
-    const chosen = csvYear === "all" ? shifts : shifts.filter((shift) => shift.shiftDate.startsWith(csvYear));
-    const csv = shiftsToCsv(chosen);
-    const result = await shareOrDownload(csv, csvFilename(profile.name, csvYear), "text/csv;charset=utf-8");
+    const csv = shiftsToCsv(await listShifts(database, profile.id));
+    const result = await shareOrDownload(csv, csvFilename(profile.name), "text/csv;charset=utf-8");
     // Phones' native builds have no file sharing here yet, so they get the text to copy.
     setExportText(result === "unavailable" ? csv : null);
   };
@@ -368,18 +363,7 @@ function SettingsContent() {
             : "A CSV is this profile’s shifts, as text you can copy. A backup is everything: profiles, roles, shifts, bills, envelopes, goals, pay stubs, and settings. Shifts live only on this phone, so a copy elsewhere is the only backup."}
         </Muted>
         <Muted>{lastBackupLabel(lastBackup)}</Muted>
-        {years.length > 1 ? (
-          <Chips
-            value={csvYear}
-            onChange={setCsvYear}
-            options={[{ value: "all", label: "All years" }, ...years.map((year) => ({ value: year, label: year }))]}
-          />
-        ) : null}
-        <Button
-          label={csvYear === "all" ? "Make a CSV of my shifts" : `Make a CSV of my ${csvYear} shifts`}
-          kind="secondary"
-          onPress={() => void makeCsv()}
-        />
+        <Button label="Make a CSV of my shifts" kind="secondary" onPress={() => void makeCsv()} />
         {exportText ? (
           <Text selectable style={{ color: palette.text, fontSize: 12 }}>
             {exportText}
@@ -470,11 +454,11 @@ function SettingsContent() {
   );
 }
 
-function csvFilename(profileName: string, year: string): string {
+function csvFilename(profileName: string): string {
   const safe = profileName.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") || "shifts";
   const now = new Date();
   const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  return year === "all" ? `apron-pocket-${safe}-${day}.csv` : `apron-pocket-${safe}-${year}-shifts.csv`;
+  return `apron-pocket-${safe}-${day}.csv`;
 }
 
 function pickTextFileOnWeb(): Promise<string | null> {

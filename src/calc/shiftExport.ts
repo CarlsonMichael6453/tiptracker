@@ -56,8 +56,3 @@ export function shiftsToCsv(shifts: ShiftRecord[]): string {
   }
   return lines.join("\n");
 }
-
-/** The calendar years that have shifts, newest first, for the CSV year choice. */
-export function shiftYears(shifts: Pick<ShiftRecord, "shiftDate">[]): string[] {
-  return [...new Set(shifts.map((shift) => shift.shiftDate.slice(0, 4)))].sort((a, b) => b.localeCompare(a));
-}

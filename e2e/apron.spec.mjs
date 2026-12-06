@@ -244,3 +244,24 @@ test("a Safari tab on iPhone shows the Home Screen hint", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Log shift", exact: true })).toBeVisible();
   await expect(page.getByText("Add Apron Pocket to your Home Screen")).toBeHidden();
 });
+
+test("the year-end report adds up a logged shift", async ({ page }) => {
+  await setUp(page);
+  await startShift(page, { hours: "6", tips: "180" });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Total hours entered.")).toBeVisible();
+
+  await page.goto(`${APP}summary`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Year-end tip report", exact: true }).click();
+  const totals = page.getByText(/^Totals for \d{4}$/);
+  await expect(totals).toBeVisible();
+  // 6 hours at $16.50 is $99.00, plus $180.00 in tips.
+  await expect(page.getByText("Total take-home", { exact: true }).locator("..")).toContainText("$279.00");
+  await shot(page, "11-year-report");
+
+  const csvDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: /^Make a CSV of \d{4}$/ }).click();
+  const csvPath = test.info().outputPath("year.csv");
+  await (await csvDownload).saveAs(csvPath);
+  expect(fs.readFileSync(csvPath, "utf8").split("\n")).toHaveLength(2);
+});
