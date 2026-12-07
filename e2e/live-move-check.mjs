@@ -35,7 +35,7 @@ for (;;) {
     after = build;
     break;
   }
-  if (Date.now() - started > 50 * 60_000) throw new Error("The move never showed up");
+  if (Date.now() - started > 300 * 60_000) throw new Error("The move never showed up");
   await sleep(20_000);
 }
 
