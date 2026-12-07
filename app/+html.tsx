@@ -24,10 +24,10 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="Apron Pocket" />
-        <link rel="manifest" href="/tiptracker/manifest.webmanifest" />
-        <link rel="icon" type="image/x-icon" href="/tiptracker/favicon.ico" />
-        <link rel="icon" type="image/png" sizes="48x48" href="/tiptracker/favicon.png" />
-        <link rel="apple-touch-icon" href="/tiptracker/apple-touch-icon.png" />
+        <link rel="manifest" href="/apron-pocket/manifest.webmanifest" />
+        <link rel="icon" type="image/x-icon" href="/apron-pocket/favicon.ico" />
+        <link rel="icon" type="image/png" sizes="48x48" href="/apron-pocket/favicon.png" />
+        <link rel="apple-touch-icon" href="/apron-pocket/apple-touch-icon.png" />
         <script
           dangerouslySetInnerHTML={{
             __html: `(function () {
@@ -37,7 +37,7 @@ export default function Root({ children }: PropsWithChildren) {
               try {
                 if ("serviceWorker" in navigator) {
                   if (deployed) {
-                    navigator.serviceWorker.register("/tiptracker/sw.js", { scope: "/tiptracker/" }).catch(function () {});
+                    navigator.serviceWorker.register("/apron-pocket/sw.js", { scope: "/apron-pocket/" }).catch(function () {});
                   } else {
                     navigator.serviceWorker.getRegistrations().then(function (regs) {
                       regs.forEach(function (reg) { reg.unregister(); });
@@ -58,7 +58,7 @@ export default function Root({ children }: PropsWithChildren) {
                     window.location.replace(url.toString());
                   }
                 }
-                fetch("/tiptracker/version.json?t=" + Date.now(), { cache: "no-store" }).then(function (res) {
+                fetch("/apron-pocket/version.json?t=" + Date.now(), { cache: "no-store" }).then(function (res) {
                   return res.json();
                 }).then(function (data) {
                   if (!data || data.build === build) return;

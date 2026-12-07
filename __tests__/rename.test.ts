@@ -19,17 +19,17 @@ describe("Apron Pocket name", () => {
     expect(JSON.parse(read("package.json")).name).toBe("apron-pocket");
   });
 
-  test("the Pages address and base path still say tiptracker, so the live link keeps working", () => {
-    expect(app.experiments.baseUrl).toBe("/tiptracker");
+  test("the Pages address and base path say apron-pocket", () => {
+    expect(app.experiments.baseUrl).toBe("/apron-pocket");
     const manifest = JSON.parse(read("public/manifest.webmanifest"));
     expect(manifest.name).toBe("Apron Pocket");
     expect(manifest.short_name).toBe("Apron Pocket");
-    expect(manifest.start_url).toBe("/tiptracker/");
-    expect(manifest.scope).toBe("/tiptracker/");
+    expect(manifest.start_url).toBe("/apron-pocket/");
+    expect(manifest.scope).toBe("/apron-pocket/");
     const iconSrcs = manifest.icons.map((icon: { src: string }) => icon.src);
-    expect(iconSrcs).toContain("/tiptracker/icon.png");
-    expect(iconSrcs).toContain("/tiptracker/icon-192.png");
-    expect(iconSrcs).toContain("/tiptracker/icon-512.png");
+    expect(iconSrcs).toContain("/apron-pocket/icon.png");
+    expect(iconSrcs).toContain("/apron-pocket/icon-192.png");
+    expect(iconSrcs).toContain("/apron-pocket/icon-512.png");
   });
 
   test("the welcome page and the web shells use the new name", () => {
