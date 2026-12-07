@@ -4,6 +4,7 @@ import {
   planButtonLabel,
   planHasTrial,
   PRO_FEATURES,
+  PRO_OPEN_NOTE,
   PRO_PRICES,
   TRIAL_CANCEL_NOTE,
   TRIAL_DAYS,
@@ -18,11 +19,11 @@ const fs = require("fs") as {
 const path = require("path") as { join: (...parts: string[]) => string };
 
 describe("Pro prices", () => {
-  test("the plan is $2.99, $19.99, and $39.99 lifetime, read from one config", () => {
+  test("the plan is $2 a month, $20 a year, or $40 once for lifetime, read from one config", () => {
     expect(PRO_PRICES).toEqual({
-      month: "$2.99/month",
-      year: "$19.99/year",
-      lifetime: "$39.99 lifetime",
+      month: "$2/month",
+      year: "$20/year",
+      lifetime: "$40 lifetime",
     });
     expect(FREE_FEATURES).toContain("Left after bills");
     expect(PRO_FEATURES.map((item) => item.name)).toContain("Safe to spend");
@@ -30,7 +31,7 @@ describe("Pro prices", () => {
     expect(screen).toContain("PRO_PRICES.month");
     expect(screen).toContain("PRO_PRICES.year");
     expect(screen).toContain("PRO_PRICES.lifetime");
-    expect(screen).not.toMatch(/\$\d+\.\d{2}/);
+    expect(screen).not.toMatch(/\$\d/);
     expect(screen).toContain("planButtonLabel");
     expect(screen).toContain("trialOffer");
   });
@@ -38,13 +39,13 @@ describe("Pro prices", () => {
   test("monthly and yearly offer 7 free days, and the charge date is 7 days out", () => {
     expect(TRIAL_DAYS).toBe(7);
     expect(trialOffer("year", "2026-11-23")).toBe(
-      "Free for 7 days, then $19.99/year. Cancel anytime before Nov 30 and you won’t be charged.",
+      "Free for 7 days, then $20/year. Cancel anytime before Nov 30 and you won’t be charged.",
     );
     expect(trialOffer("month", "2026-11-23")).toBe(
-      "Free for 7 days, then $2.99/month. Cancel anytime before Nov 30 and you won’t be charged.",
+      "Free for 7 days, then $2/month. Cancel anytime before Nov 30 and you won’t be charged.",
     );
     expect(trialOffer("year", "2026-12-28")).toBe(
-      "Free for 7 days, then $19.99/year. Cancel anytime before Jan 4 and you won’t be charged.",
+      "Free for 7 days, then $20/year. Cancel anytime before Jan 4 and you won’t be charged.",
     );
     expect(trialOffer("month", "2026-01-28")).toContain("Feb 4");
     expect(planButtonLabel("year")).toBe("Try 7 days free");
@@ -52,19 +53,26 @@ describe("Pro prices", () => {
     expect(planHasTrial("year")).toBe(true);
     expect(planHasTrial("month")).toBe(true);
     expect(planHasTrial("lifetime")).toBe(false);
-    expect(planButtonLabel("lifetime")).toBe("Buy $39.99 lifetime");
-    expect(lifetimePurchaseNote()).toBe("One payment, $39.99 lifetime. No trial on a one-time purchase.");
+    expect(planButtonLabel("lifetime")).toBe("Buy $40 lifetime");
+    expect(lifetimePurchaseNote()).toBe("One payment, $40 lifetime. No trial on a one-time purchase.");
     expect(TRIAL_CANCEL_NOTE).toBe("You can cancel in your phone’s subscription settings.");
   });
 
-  test("no source file still says $24.99", () => {
+  test("no source file still has an old price", () => {
+    const old = ["24." + "99", "2." + "99", "19." + "99", "39." + "99"];
     const hits: string[] = [];
     for (const file of sourceFiles(["app", "src", "__tests__"])) {
       const text = fs.readFileSync(file, "utf8");
       if (file.endsWith("proPrices.test.ts")) continue;
-      if (text.includes("24." + "99")) hits.push(file);
+      if (old.some((price) => text.includes(price))) hits.push(file);
     }
     expect(hits).toEqual([]);
+  });
+
+  test("with no checkout, Pro is open and its screen says so next to the prices", () => {
+    const screen = fs.readFileSync("app/pro.tsx", "utf8");
+    expect(screen).toContain("PRO_OPEN_NOTE");
+    expect(PRO_OPEN_NOTE).toBe("Checkout isn’t open yet, so every Pro tool is free to use until it is.");
   });
 });
 

@@ -54,7 +54,7 @@ describe("budget math", () => {
 });
 
 describe("pro gating", () => {
-  test("Pro is included for everyone, and the free caps still exist for a paid version", () => {
+  test("Pro is open until checkout exists, and the free caps are ready for when it does", () => {
     expect(isPro()).toBe(true);
     expect(limitFor("goals", true)).toBe(Number.POSITIVE_INFINITY);
     expect(limitFor("bills", false)).toBe(8);

@@ -1,17 +1,21 @@
 import { addDays, MONTH_SHORT } from "../calc/dates";
 
 /**
- * Every Pro tool is included for everyone, and there is nothing to buy.
- * Turning this off brings back the plan screen with prices, which needs purchase code first
- * (RevenueCat / StoreKit / Play Billing). None exists yet.
+ * There is no checkout yet, so every Pro tool is open to everyone, and the Pro screen shows
+ * the prices with no buy button. Turn this off only once purchase code exists: Stripe or
+ * Lemon Squeezy on the web, RevenueCat / StoreKit / Play Billing in the phone apps. Off, the
+ * plan screen offers the trial and the purchase.
  */
-export const PRO_INCLUDED = true;
+export const PRO_OPEN = true;
 
-/** The only place plan prices are written. Screens read these strings. */
+/** The Pro screen while PRO_OPEN is on. */
+export const PRO_OPEN_NOTE = "Checkout isn’t open yet, so every Pro tool is free to use until it is.";
+
+/** The only place plan prices are written. Screens read these strings. Lifetime is an optional one-time payment. */
 export const PRO_PRICES = {
-  month: "$2.99/month",
-  year: "$19.99/year",
-  lifetime: "$39.99 lifetime",
+  month: "$2/month",
+  year: "$20/year",
+  lifetime: "$40 lifetime",
 };
 
 /** Monthly and yearly start with this many free days. Lifetime does not. */
@@ -19,7 +23,7 @@ export const TRIAL_DAYS = 7;
 
 export const TRIAL_CANCEL_NOTE = "You can cancel in your phone’s subscription settings.";
 
-/** Shown by the plan screen's buy button while there is no purchase code. Only reachable with PRO_INCLUDED off. */
+/** Shown by the plan screen's buy button while there is no purchase code. Only reachable with PRO_OPEN off. */
 export const PURCHASES_OFF = "Purchases aren’t turned on in this version.";
 
 export type ProPlan = "month" | "year" | "lifetime";
@@ -81,7 +85,7 @@ export const PRO_FEATURES: { name: string; detail: string }[] = [
 ];
 
 export function isPro(): boolean {
-  return PRO_INCLUDED;
+  return PRO_OPEN;
 }
 
 export type LimitedKind = "bills" | "envelopes" | "goals";

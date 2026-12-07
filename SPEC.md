@@ -447,7 +447,7 @@ A tab for irregular tipped weeks. The ledger stays on the device, one JSON row p
 
 **Pro**
 
-Included for everyone (`PRO_INCLUDED` in `src/config/pro.ts`). The Pro screen lists what the tools do and shows no prices. With `PRO_INCLUDED` off, the plan screen comes back with $2.99/month, $19.99/year, and $39.99 lifetime, and its button says purchases aren’t turned on. There is no purchase code.
+$2/month, $20/year, or an optional one-time $40 for lifetime (`PRO_PRICES` in `src/config/pro.ts`). There is no checkout yet, so `PRO_OPEN` keeps every Pro tool open to everyone, and the Pro screen shows the prices with no buy button and says checkout isn’t open. With `PRO_OPEN` off, the plan screen offers a 7-day trial on monthly and yearly and a one-time lifetime purchase, and its button says purchases aren’t turned on. There is no purchase code.
 
 - Safe to spend this week: income (this week’s take-home, or the baseline when the week is empty) minus bills due, the tax jar, goal set-asides, and what the envelopes still need. “Why this number” shows each line.
 - Cash-flow calendar for the next four weeks, with a short week marked when bills exceed the baseline. A reminder toggle marks the day before a bill. It does not send a notification.
