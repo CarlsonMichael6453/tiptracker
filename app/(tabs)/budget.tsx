@@ -193,7 +193,7 @@ export default function BudgetScreen() {
         {pro ? (
           <View style={{ gap: 8 }}>
             <ProBadge label="Pro · Safe to spend this week" />
-            <Muted>Safe to spend is a Pro feature, unlocked while testing. It takes this week's bills, tax jar, goal set-asides, and envelopes out of your income.</Muted>
+            <Muted>Safe to spend takes this week’s bills, tax jar, goal set-asides, and envelopes out of your income.</Muted>
             <Text style={{ color: safe.leftCents >= 0 ? palette.text : palette.danger, fontSize: 28, fontWeight: "800" }}>{formatMoney(safe.leftCents)}</Text>
             <Button label={breakdown ? "Hide breakdown" : "Why this number"} kind="secondary" onPress={() => setBreakdown((value) => !value)} />
             {breakdown ? (
@@ -213,7 +213,7 @@ export default function BudgetScreen() {
 
       <Card>
         <Text style={{ color: palette.text, fontSize: 18, fontWeight: "800" }}>Bills</Text>
-        <Muted>Due this pay period are marked. Free keeps 8. Pro, unlocked while testing, does not cap them.</Muted>
+        <Muted>{pro ? "Bills due this pay period are marked." : "Bills due this pay period are marked. The free plan keeps up to 8."}</Muted>
         {ledger.bills.map((bill) => {
           const hits = due.some((item) => item.id === bill.id);
           return (

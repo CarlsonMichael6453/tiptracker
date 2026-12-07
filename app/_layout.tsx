@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ActivityIndicator, View } from "react-native";
 import { Text } from "../src/ui/text";
 import { AppProvider, useApp } from "../src/state/AppState";
+import { MoveRedirect } from "../src/ui/DataSafety";
 import { DialogHost } from "../src/ui/dialogs";
 import { ReviewPrompt } from "../src/ui/ReviewPrompt";
 import { ThemeProvider, useTheme } from "../src/ui/theme";
@@ -30,6 +31,8 @@ function Gate() {
       </TourProvider>
       {/* Web only: React Native's Alert is silent in a browser, so questions are drawn here. */}
       <DialogHost />
+      {/* Web only: a tab left on the old address after the site moved goes to the new one. */}
+      <MoveRedirect />
     </ThemeProvider>
   );
 }

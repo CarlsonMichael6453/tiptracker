@@ -9,7 +9,7 @@ import type { ShiftRecord } from "../../src/domain/types";
 import { listShiftsInRange } from "../../src/repo/repository";
 import { useApp } from "../../src/state/AppState";
 import { Button, Card, Muted, Screen, Title } from "../../src/ui/components";
-import { BackupNudge, HomeScreenHint } from "../../src/ui/DataSafety";
+import { BackupNudge, HomeScreenHint, MovedNotice } from "../../src/ui/DataSafety";
 import { useTourDemo, useWorkingProfile } from "../../src/ui/TourDemo";
 import { TourAnchor } from "../../src/ui/TourLayer";
 import { homeSnapshot } from "../../src/welcome/tourDemo";
@@ -113,6 +113,7 @@ export default function Home() {
           ))}
         </Card>
       ) : null}
+      {db && !demo.active ? <MovedNotice db={db} /> : null}
       {demo.active ? null : <HomeScreenHint />}
       <TourAnchor id="log-shift">
         <Button label="Log shift" onPress={() => router.push("/shift/new")} />

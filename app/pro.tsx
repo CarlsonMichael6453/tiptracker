@@ -7,9 +7,10 @@ import {
   planButtonLabel,
   planHasTrial,
   PRO_FEATURES,
+  PRO_OPEN,
+  PRO_OPEN_NOTE,
   PRO_PRICES,
-  PRO_UNLOCKED_FOR_TESTING,
-  PURCHASE_COMING_SOON,
+  PURCHASES_OFF,
   TRIAL_CANCEL_NOTE,
   trialOffer,
   type ProPlan,
@@ -19,12 +20,57 @@ import { useTheme } from "../src/ui/theme";
 import { Text } from "../src/ui/text";
 
 const PLANS: { id: ProPlan; price: string }[] = [
-  { id: "year", price: PRO_PRICES.year },
   { id: "month", price: PRO_PRICES.month },
+  { id: "year", price: PRO_PRICES.year },
   { id: "lifetime", price: PRO_PRICES.lifetime },
 ];
 
 export default function ProScreen() {
+  return PRO_OPEN ? <OpenPro /> : <PlanPicker />;
+}
+
+/** No checkout yet: what Pro adds and what it costs, with no buy button. */
+function OpenPro() {
+  const { palette } = useTheme();
+  return (
+    <Screen withHeader>
+      <Text style={{ color: palette.text, fontSize: 28, fontWeight: "800" }}>Pro</Text>
+      <Text style={{ color: palette.muted, fontSize: 16, lineHeight: 22 }}>
+        Free keeps the ledger. Pro adds the planning tools for weeks that change size.
+      </Text>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Column title="Free" lines={FREE_FEATURES} />
+        <Column title="Pro" lines={PRO_FEATURES.map((item) => item.name)} accent />
+      </View>
+      <Text style={{ color: palette.text, fontSize: 18, fontWeight: "800" }}>What Pro adds</Text>
+      <FeatureList />
+      <Text style={{ color: palette.text, fontSize: 18, fontWeight: "800" }}>Price</Text>
+      {PLANS.map((item) => (
+        <View
+          key={item.id}
+          style={{
+            minHeight: 52,
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: palette.line,
+            backgroundColor: palette.card,
+            paddingHorizontal: 14,
+            paddingVertical: 8,
+            justifyContent: "center",
+          }}
+        >
+          <Text style={{ color: palette.text, fontSize: 17, fontWeight: "700" }}>{item.price}</Text>
+          {item.id === "lifetime" ? <Text style={{ color: palette.muted, fontSize: 14 }}>One payment, instead of a plan</Text> : null}
+        </View>
+      ))}
+      <Text style={{ color: palette.text, fontSize: 16, lineHeight: 22 }}>{PRO_OPEN_NOTE}</Text>
+      <Text style={{ color: palette.faint, fontSize: 13 }}>No account and no ads. The pay stub scanner stays free.</Text>
+    </Screen>
+  );
+}
+
+/** The screen once checkout exists. Purchases need real code before PRO_OPEN is turned off. */
+function PlanPicker() {
   const { palette } = useTheme();
   const [plan, setPlan] = useState<ProPlan>("year");
   const [note, setNote] = useState("");
@@ -40,12 +86,7 @@ export default function ProScreen() {
         <Column title="Pro" lines={PRO_FEATURES.map((item) => item.name)} accent />
       </View>
       <Text style={{ color: palette.text, fontSize: 18, fontWeight: "800" }}>What Pro adds</Text>
-      {PRO_FEATURES.map((item) => (
-        <View key={item.name} style={{ gap: 2 }}>
-          <Text style={{ color: palette.text, fontWeight: "700" }}>{item.name}</Text>
-          <Text style={{ color: palette.muted, fontSize: 15, lineHeight: 21 }}>{item.detail}</Text>
-        </View>
-      ))}
+      <FeatureList />
       <Text style={{ color: palette.text, fontSize: 18, fontWeight: "800" }}>Price</Text>
       {PLANS.map((item) => {
         const selected = plan === item.id;
@@ -73,7 +114,7 @@ export default function ProScreen() {
           </Pressable>
         );
       })}
-      <Button label={planButtonLabel(plan)} onPress={() => setNote(PURCHASE_COMING_SOON)} />
+      <Button label={planButtonLabel(plan)} onPress={() => setNote(PURCHASES_OFF)} />
       {planHasTrial(plan) ? (
         <View style={{ gap: 6 }}>
           <Text style={{ color: palette.text, fontSize: 16, lineHeight: 22 }}>{trialOffer(plan, today)}</Text>
@@ -83,11 +124,22 @@ export default function ProScreen() {
         <Text style={{ color: palette.text, fontSize: 16, lineHeight: 22 }}>{lifetimePurchaseNote()}</Text>
       )}
       {note ? <Text style={{ color: palette.text, fontSize: 16, lineHeight: 22 }}>{note}</Text> : null}
-      <Text style={{ color: palette.muted, fontSize: 16 }}>
-        {PRO_UNLOCKED_FOR_TESTING ? "Pro is unlocked during testing." : "Purchases are not turned on yet."}
-      </Text>
       <Text style={{ color: palette.faint, fontSize: 13 }}>No account and no ads. The pay stub scanner stays free.</Text>
     </Screen>
+  );
+}
+
+function FeatureList() {
+  const { palette } = useTheme();
+  return (
+    <>
+      {PRO_FEATURES.map((item) => (
+        <View key={item.name} style={{ gap: 2 }}>
+          <Text style={{ color: palette.text, fontWeight: "700" }}>{item.name}</Text>
+          <Text style={{ color: palette.muted, fontSize: 15, lineHeight: 21 }}>{item.detail}</Text>
+        </View>
+      ))}
+    </>
   );
 }
 
