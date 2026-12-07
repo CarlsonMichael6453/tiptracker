@@ -1,0 +1,35 @@
+# Temporary (claude/live-check only): follows the live site through the move from /tiptracker/
+# to /apron-pocket/ with two saved browser profiles, and prints screenshots into the log.
+name: Live check
+on:
+  push:
+    branches: [claude/live-check]
+permissions:
+  contents: read
+jobs:
+  move:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: |
+          mkdir -p /tmp/pw/shots
+          cp e2e/live-move-*.mjs /tmp/pw/
+          cd /tmp/pw
+          npm init -y > /dev/null
+          npm install @playwright/test@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Set up at the old address
+        working-directory: /tmp/pw
+        run: node live-move-setup.mjs
+      - name: Wait for the move, then check both phones
+        working-directory: /tmp/pw
+        run: node live-move-check.mjs
+      - name: Print screenshots (review aid)
+        if: always()
+        run: |
+          for f in /tmp/pw/shots/*.jpg; do [ -f "$f" ] || continue; echo "=====BEGIN $(basename "$f")"; base64 -w0 "$f"; echo; echo "=====END"; done
