@@ -3,6 +3,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ActivityIndicator, View } from "react-native";
+import { Button } from "../src/ui/components";
 import { Text } from "../src/ui/text";
 import { AppProvider, useApp } from "../src/state/AppState";
 import { MoveRedirect } from "../src/ui/DataSafety";
@@ -70,7 +71,7 @@ function Navigation() {
         <Stack.Screen name="data/delete" options={{ title: "Delete everything" }} />
         <Stack.Screen name="goal/new" options={{ title: "New goal" }} />
         <Stack.Screen name="goal/[id]" options={{ title: "Goal" }} />
-        <Stack.Screen name="stub/scan" options={{ title: "Scan pay stub" }} />
+        <Stack.Screen name="stub/scan" options={{ title: "Add pay stub" }} />
         <Stack.Screen name="stub/review" options={{ title: "Review stub" }} />
         <Stack.Screen name="stub/index" options={{ title: "Pay stubs" }} />
         <Stack.Screen name="stub/[id]" options={{ title: "Pay stub" }} />
@@ -94,10 +95,15 @@ function BootLoading() {
 }
 
 function BootError({ message }: { message: string }) {
+  const { retryBoot } = useApp();
   const { palette } = useTheme();
   return (
     <View style={{ flex: 1, backgroundColor: palette.bg, alignItems: "center", justifyContent: "center", padding: 24 }}>
       <Text style={{ color: palette.text, fontSize: 18, textAlign: "center" }}>{message}</Text>
+      <Text style={{ color: palette.muted, textAlign: "center", marginVertical: 16 }}>
+        Close other copies of Apron Pocket and check that storage is allowed. Retry keeps your saved records.
+      </Text>
+      <Button label="Try again" onPress={retryBoot} />
     </View>
   );
 }

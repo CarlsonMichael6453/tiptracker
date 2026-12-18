@@ -51,6 +51,10 @@ function createQueuedDatabase(initial: WebState, store: LedgerStore | null): Web
   };
   return {
     kind: "web",
+    async refresh() {
+      if (!store) return;
+      await enqueue(async () => { memory = readable(await store.load()) ?? emptyWebState(); });
+    },
     read(fn) {
       return enqueue(async () => fn(structuredClone(memory)));
     },
@@ -75,55 +79,42 @@ function createQueuedDatabase(initial: WebState, store: LedgerStore | null): Web
   };
 }
 
-/** The stored document as a ledger, or null when there is none or it can't be read. */
+/** Missing and unreadable are different. Never overwrite a damaged ledger with an empty one. */
 function readable(json: string | null): WebState | null {
-  if (!json) return null;
+  if (json == null) return null;
   try {
     return parseState(json);
   } catch {
-    return null;
-  }
-}
-
-/** Thrown through IndexedDB so a refused change (a duplicate role name, say) isn't retried in localStorage. */
-class ChangeRefused {
-  readonly cause: unknown;
-  constructor(cause: unknown) {
-    this.cause = cause;
+    throw new Error("Your saved shifts could not be read. Keep your browser data and retry.");
   }
 }
 
 function browserLedgerStore(): LedgerStore {
+  // Stick to one backend per session. A failed IndexedDB write must not appear
+  // to succeed in a fallback that will be ignored when the app opens again.
+  let localOnly = false;
   return {
     async load() {
+      // A temporary error or upgrade block can conceal a newer ledger.
+      // Wait for the user to retry instead of opening a stale copy.
+      localOnly = typeof indexedDB === "undefined";
+      if (localOnly) return globalThis.localStorage.getItem(LS_KEY);
+      const document = await idbGet();
+      if (document !== null) return document;
+      // Older versions used localStorage. The next successful transaction
+      // will migrate its contents to IndexedDB.
       try {
-        const fromIdb = await idbGet();
-        if (fromIdb && readable(fromIdb)) return fromIdb;
+        return globalThis.localStorage.getItem(LS_KEY);
       } catch {
-        /* IndexedDB can be blocked. localStorage is the fallback. */
-      }
-      try {
-        return globalThis.localStorage?.getItem(LS_KEY) ?? null;
-      } catch {
-        /* Private mode can throw on localStorage. */
         return null;
       }
     },
     async transact(change) {
-      try {
-        await idbTransact((stored) => {
-          try {
-            return change(stored);
-          } catch (error) {
-            throw new ChangeRefused(error);
-          }
-        });
+      if (localOnly) {
+        globalThis.localStorage.setItem(LS_KEY, change(globalThis.localStorage.getItem(LS_KEY)));
         return;
-      } catch (error) {
-        if (error instanceof ChangeRefused) throw error.cause;
-        /* IndexedDB failed. Fall through to localStorage, from this copy's own data, as before. */
       }
-      globalThis.localStorage.setItem(LS_KEY, change(null));
+      await idbTransact(change);
     },
   };
 }
@@ -182,8 +173,12 @@ function normalizeEntry(raw: GoalEntry): GoalEntry | null {
 function parseState(json: string): WebState {
   const data = JSON.parse(json) as Partial<WebState>;
   if (!data || !Array.isArray(data.profiles) || !Array.isArray(data.roles) || !Array.isArray(data.shifts)) {
-    return emptyWebState();
+    throw new Error("Invalid ledger");
   }
+  for (const key of ["goals", "goalEntries", "payStubs", "budgets"] as const) {
+    if (key in data && !Array.isArray(data[key])) throw new Error("Invalid ledger collection");
+  }
+  if ("kv" in data && (!data.kv || typeof data.kv !== "object" || Array.isArray(data.kv))) throw new Error("Invalid ledger settings");
   return {
     profiles: data.profiles.map((profile) => normalizeProfile(profile)),
     roles: data.roles,
@@ -208,7 +203,15 @@ function idbOpen(): Promise<IDBDatabase> {
         request.result.createObjectStore(IDB_STORE);
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    let blocked = false;
+    request.onblocked = () => {
+      blocked = true;
+      reject(new Error("Another tab is blocking access to your shifts."));
+    };
+    request.onsuccess = () => {
+      if (blocked) request.result.close();
+      else resolve(request.result);
+    };
     request.onerror = () => reject(request.error ?? new Error("Could not open browser storage"));
   });
 }
@@ -219,8 +222,13 @@ async function idbGet(): Promise<string | null> {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, "readonly");
       const request = tx.objectStore(IDB_STORE).get(IDB_KEY);
-      request.onsuccess = () => resolve(typeof request.result === "string" ? request.result : null);
+      request.onsuccess = () => {
+        if (request.result !== undefined && typeof request.result !== "string") {
+          reject(new Error("Your saved shifts could not be read. Keep your browser data and retry."));
+        } else resolve(request.result ?? null);
+      };
       request.onerror = () => reject(request.error);
+      tx.onabort = () => reject(tx.error ?? new Error("Could not read your shifts."));
     });
   } finally {
     db.close();
@@ -242,7 +250,8 @@ async function idbTransact(change: (stored: string | null) => string): Promise<v
       const request = objects.get(IDB_KEY);
       request.onsuccess = () => {
         try {
-          objects.put(change(typeof request.result === "string" ? request.result : null), IDB_KEY);
+          if (request.result !== undefined && typeof request.result !== "string") throw new Error("Unreadable ledger");
+          objects.put(change(request.result ?? null), IDB_KEY);
         } catch (error) {
           refused = error;
           tx.abort();

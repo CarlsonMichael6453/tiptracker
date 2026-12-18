@@ -103,7 +103,7 @@ export default function YearEndReport() {
             <Row label="Total tips" value={formatMoney(t.tipsBeforeTipOutCents)} />
             <Row label="Tip-outs paid" value={formatMoney(t.tipOutPaidCents)} />
             <Row label="Net tips" value={formatMoney(t.netTipsCents)} />
-            <Row label="Total take-home" value={formatMoney(t.takeHomeCents)} strong />
+            <Row label="Total before withholding" value={formatMoney(t.takeHomeCents)} strong />
           </Card>
 
           <Card>
@@ -166,7 +166,7 @@ export default function YearEndReport() {
                 <View key={role.roleName} style={{ paddingVertical: 4 }}>
                   <Text style={{ color: palette.text, fontWeight: "700" }}>{role.roleName}</Text>
                   <Text style={{ color: palette.text }}>
-                    {`${role.shifts} ${role.shifts === 1 ? "shift" : "shifts"} · ${formatHoursPhrase(role.minutes)} · ${formatMoney(role.netTipsCents)} net tips · ${formatMoney(role.takeHomeCents)} take-home`}
+                    {`${role.shifts} ${role.shifts === 1 ? "shift" : "shifts"} · ${formatHoursPhrase(role.minutes)} · ${formatMoney(role.netTipsCents)} net tips · ${formatMoney(role.takeHomeCents)} before withholding`}
                   </Text>
                 </View>
               ))}
@@ -185,7 +185,7 @@ export default function YearEndReport() {
             <Row label="Net tips" value={formatMoney(t.netTipsCents)} />
             {stubTips.stubs > 0 ? (
               <>
-                <Row label={`Tips on ${stubTips.stubs} scanned pay ${stubTips.stubs === 1 ? "stub" : "stubs"}, cash`} value={formatMoney(stubTips.cashTipsCents)} />
+                <Row label={`Tips on ${stubTips.stubs} saved pay ${stubTips.stubs === 1 ? "stub" : "stubs"}, cash`} value={formatMoney(stubTips.cashTipsCents)} />
                 <Row label="Tips on those stubs, card" value={formatMoney(stubTips.cardTipsCents)} />
               </>
             ) : null}

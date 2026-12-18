@@ -1,3 +1,4 @@
+import { isCivilDate } from "./dates";
 import { clockDurationMinutes } from "./hours";
 import { guestTipsOf, tipOutLineAmount, tipShareOf, type ShiftCalcInput, type TipOutInput } from "./shift";
 
@@ -60,7 +61,7 @@ export function validateShift(input: ValidatableShift): Validation {
   const errors: string[] = [];
   const warnings: string[] = [];
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.shiftDate)) {
+  if (!isCivilDate(input.shiftDate)) {
     errors.push("Enter the date.");
   } else if (input.shiftDate > input.today) {
     errors.push("That date is in the future.");

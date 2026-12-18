@@ -7,18 +7,21 @@ export async function getBudget(db: AppDatabase, profileId: string): Promise<Bud
   }
   const row = await db.getFirstAsync<{ json: string }>("SELECT json FROM budget_ledger WHERE profile_id = ?", profileId);
   if (!row) return emptyBudget(profileId);
-  try {
-    return { ...emptyBudget(profileId), ...JSON.parse(row.json), profileId };
-  } catch {
-    return emptyBudget(profileId);
-  }
+  // An unreadable budget must never be overwritten with a new empty one.
+  return { ...emptyBudget(profileId), ...JSON.parse(row.json), profileId };
 }
 
-export async function saveBudget(db: AppDatabase, ledger: BudgetLedger): Promise<void> {
+export async function saveBudget(db: AppDatabase, ledger: BudgetLedger, previous?: BudgetLedger): Promise<void> {
   if (isWebDatabase(db)) {
     await db.update((state) => {
       state.budgets = state.budgets ?? [];
       const index = state.budgets.findIndex((row) => row.profileId === ledger.profileId);
+      if (previous) {
+        const stored = state.budgets[index] ?? emptyBudget(ledger.profileId);
+        if (JSON.stringify(stored) !== JSON.stringify(previous)) {
+          throw new Error("This budget changed in another tab. Reopen it before saving.");
+        }
+      }
       if (index >= 0) state.budgets[index] = ledger;
       else state.budgets.push(ledger);
     });

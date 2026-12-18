@@ -7,11 +7,15 @@ import type { GoalEntry, PayStub, Profile, Role, SavingsGoal, ShiftRecord } from
 import { getBudget } from "./budget";
 import { listGoalEntries, listGoals } from "./goals";
 import { listPayStubs } from "./payStubs";
+import { LAST_BACKUP_KEY } from "./backupState";
 import { listProfiles, listRoles, listShifts } from "./repository";
 
 /** JSON text of every profile, role, shift, budget, goal, pay stub, and setting. */
-export async function exportBackup(db: AppDatabase): Promise<string> {
-  return serializeBackup(await readLedger(db));
+export async function exportBackup(db: AppDatabase, backupDay?: string): Promise<string> {
+  const ledger = await readLedger(db);
+  // A restored copy should know its own date. Only update the original after delivery.
+  if (backupDay) ledger.kv = { ...ledger.kv, [LAST_BACKUP_KEY]: backupDay };
+  return serializeBackup(ledger);
 }
 
 /**
@@ -27,6 +31,7 @@ export async function importBackup(db: AppDatabase, json: string): Promise<Parse
 
 async function readLedger(db: AppDatabase): Promise<WebState> {
   if (isWebDatabase(db)) {
+    await db.refresh?.();
     return db.read((state) => ({
       profiles: state.profiles,
       roles: state.roles,
@@ -107,7 +112,7 @@ function isDefaultBudget(ledger: BudgetLedger): boolean {
     ledger.baselineMode === empty.baselineMode &&
     ledger.floorCents === empty.floorCents &&
     ledger.taxBps === empty.taxBps &&
-    ledger.bufferCents === empty.bufferCents &&
+    ledger.bufferCents === empty.bufferCents && !ledger.bufferTransfer &&
     ledger.reminders === empty.reminders &&
     ledger.bills.length === 0 &&
     ledger.envelopes.length === 0 &&

@@ -145,7 +145,7 @@ export default function ShiftDetail() {
           <Line key={line.id} label={tipOutLabel(line)} value={formatMoney(line.amountCents)} />
         ))}
         <Line label="Net tips" value={formatMoney(shift.netTipsCents)} />
-        <Line label="Take-home" value={formatMoney(shift.takeHomeCents)} strong />
+        <Line label="Earnings before tax" value={formatMoney(shift.takeHomeCents)} strong />
         <Line label="Real hourly" value={formatRate(centsPerHour(shift.takeHomeCents, shift.durationMinutes))} />
         <Line label="Tips per hour" value={formatRate(centsPerHour(shift.netTipsCents, shift.durationMinutes))} />
       </Card>
@@ -159,13 +159,16 @@ export default function ShiftDetail() {
         <Card>
           <Text style={{ color: palette.text, fontSize: 18, fontWeight: "700" }}>Cash tonight and paycheck</Text>
           <Line label="Cash left tonight" value={formatMoney(split.cashLeftTonightCents)} />
-          <Line label="Paycheck" value={formatMoney(split.paycheckCents)} />
+          <Line label="Estimated paycheck before tax" value={formatMoney(split.paycheckCents)} />
           <Muted>
             {shift.tipOutSettlement === "cash"
-              ? "Tip-out was paid in cash. Tip share counts as cash. These two lines add up to take-home."
-              : "Tip-out was taken from the paycheck. Tip share counts as cash. These two lines add up to take-home."}
+              ? "Tip-out was paid in cash. Tip share counts as cash. Both amounts are before withholding."
+              : "Tip-out was taken from the paycheck. Tip share counts as cash. Both amounts are before withholding."}
           </Muted>
         </Card>
+      ) : null}
+      {shift.roleId && shift.profileId === activeProfile.id ? (
+        <Button label="Repeat shift setup" kind="secondary" onPress={() => router.push({ pathname: "/shift/new", params: { repeat: shift.id } })} />
       ) : null}
       <Button label="Edit" onPress={() => router.push(`/shift/edit/${shift.id}`)} />
       <Button label="Delete" kind="danger" onPress={() => void confirmDelete()} />

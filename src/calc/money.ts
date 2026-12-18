@@ -34,10 +34,15 @@ export type MoneyParse =
   | { status: "invalid" };
 
 export function parseMoney(text: string): MoneyParse {
-  const t = text.trim().replace(/\$/g, "").replace(/,/g, "");
-  if (t === "") return { status: "blank" };
+  if (!text.trim()) return { status: "blank" };
+  let t = text.trim().replace(/^\$\s*/, "");
   if (t.startsWith("-")) return { status: "negative" };
-  if (!/^\d+(\.\d{0,2})?$/.test(t) || t.endsWith(".")) return { status: "invalid" };
+  // One or two digits after a decimal comma are cents. Only strip grouping
+  // separators after matching the entire amount, never arbitrary punctuation.
+  if (/^\d+,\d{1,2}$/.test(t)) t = t.replace(",", ".");
+  else if (/^[1-9]\d{0,2}(,\d{3})+(\.\d{1,2})?$/.test(t)) t = t.replace(/,/g, "");
+  else if (/^[1-9]\d{0,2}(\.\d{3})+,\d{1,2}$/.test(t)) t = t.replace(/\./g, "").replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return { status: "invalid" };
   const [whole, frac = ""] = t.split(".");
   const padded = (frac + "00").slice(0, 2);
   const cents = Number(whole) * 100 + Number(padded);
@@ -53,8 +58,8 @@ export type PercentParse =
 
 /** "4" → 400, "2.5" → 250, "4.25" → 425. Does not cap at 100%. */
 export function parsePercent(text: string): PercentParse {
-  const t = text.trim().replace(/%$/, "");
-  if (t === "") return { status: "blank" };
+  if (!text.trim()) return { status: "blank" };
+  const t = text.trim().replace(/%$/, "").replace(",", ".");
   if (t.startsWith("-")) return { status: "negative" };
   if (!/^\d+(\.\d{0,2})?$/.test(t) || t.endsWith(".")) return { status: "invalid" };
   const [whole, frac = ""] = t.split(".");

@@ -22,10 +22,11 @@ export function emptyWebState(): WebState {
  * Browser stand-in for the SQLite file. GitHub Pages cannot send the
  * cross-origin isolation headers expo-sqlite needs for its wasm file,
  * so the web build persists this document in IndexedDB (localStorage if
- * IndexedDB is blocked).
+ * IndexedDB is unavailable).
  */
 export type WebDatabase = {
   kind: "web";
+  refresh?(): Promise<void>;
   read<T>(fn: (state: WebState) => T): Promise<T>;
   update<T>(fn: (state: WebState) => T): Promise<T>;
 };

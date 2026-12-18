@@ -274,7 +274,7 @@ export function summaryLines(report: YearEndReport, stubs?: StubTipTotals): { he
         { label: "Total tips", value: formatMoney(t.tipsBeforeTipOutCents) },
         { label: "Tip-outs paid", value: formatMoney(t.tipOutPaidCents) },
         { label: "Net tips", value: formatMoney(t.netTipsCents) },
-        { label: "Total take-home", value: formatMoney(t.takeHomeCents), strong: true },
+        { label: "Total before withholding", value: formatMoney(t.takeHomeCents), strong: true },
         { label: "Net tips per hour", value: formatRate(t.tipsPerHourCents) },
         { label: "Net tips per shift", value: t.tipsPerShiftCents == null ? "—" : formatMoney(t.tipsPerShiftCents) },
         ...(report.bestMonth ? [{ label: "Best month", value: `${report.bestMonth.label}, ${formatMoney(report.bestMonth.netTipsCents)} net tips` }] : []),
@@ -294,7 +294,7 @@ export function summaryLines(report: YearEndReport, stubs?: StubTipTotals): { he
       heading: "By job",
       lines: report.roles.map((role) => ({
         label: role.roleName,
-        value: `${role.shifts} ${role.shifts === 1 ? "shift" : "shifts"} · ${formatMoney(role.netTipsCents)} net tips · ${formatMoney(role.takeHomeCents)} take-home`,
+        value: `${role.shifts} ${role.shifts === 1 ? "shift" : "shifts"} · ${formatMoney(role.netTipsCents)} net tips · ${formatMoney(role.takeHomeCents)} before withholding`,
       })),
     });
   }
@@ -306,7 +306,7 @@ export function summaryLines(report: YearEndReport, stubs?: StubTipTotals): { he
     { label: "Net tips", value: formatMoney(t.netTipsCents) },
   ];
   if (stubs && stubs.stubs > 0) {
-    tax.push({ label: `Tips on ${stubs.stubs} scanned pay ${stubs.stubs === 1 ? "stub" : "stubs"} (cash declared)`, value: formatMoney(stubs.cashTipsCents) });
+    tax.push({ label: `Tips on ${stubs.stubs} saved pay ${stubs.stubs === 1 ? "stub" : "stubs"} (cash declared)`, value: formatMoney(stubs.cashTipsCents) });
     tax.push({ label: "Tips on those pay stubs (card)", value: formatMoney(stubs.cardTipsCents) });
   }
   sections.push({ heading: "For your taxes", lines: tax });

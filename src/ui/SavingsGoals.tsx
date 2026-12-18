@@ -102,7 +102,7 @@ export function SavingsPanel({ onNavigate }: { onNavigate?: () => void }) {
             ))}
         </View>
       ) : null}
-      {goals.length === 0 ? <Text style={{ color: palette.muted }}>Money set aside on purpose. It does not come out of logged take-home.</Text> : null}
+      {goals.length === 0 ? <Text style={{ color: palette.muted }}>Set money aside while keeping your logged earnings unchanged.</Text> : null}
       <Pressable accessibilityRole="button" accessibilityLabel="Add a savings goal" onPress={() => { onNavigate?.(); router.push("/goal/new"); }} style={{ minHeight: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: palette.line }}>
         <Text style={{ color: palette.text, fontWeight: "700" }}>Add a savings goal</Text>
       </Pressable>

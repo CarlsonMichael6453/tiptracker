@@ -132,7 +132,7 @@ export function RoleEditor({
           { value: "paycheck", label: "Taken from paycheck" },
         ]}
       />
-      <Text style={{ color: palette.faint, fontSize: 13 }}>A shift can still override this. It changes the cash-tonight split, not take-home.</Text>
+      <Text style={{ color: palette.faint, fontSize: 13 }}>A shift can still override this. It changes how much goes to cash and how much goes to your paycheck.</Text>
       <Text style={{ color: palette.text, fontSize: 18, fontWeight: "700" }}>Usual tip-out</Text>
       <Segment
         value={kind}

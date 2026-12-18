@@ -157,6 +157,10 @@ test("Budget's tax percent keeps a decimal", async ({ page }) => {
   const percent = field(page, "Percent of the week");
   await percent.pressSequentially("7.5", { delay: 80 });
   await expect(percent).toHaveValue("7.5");
+  await page.getByRole("button", { name: "Save percentage", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save percentage" })).toHaveCount(0);
+  await page.reload();
+  await expect(percent).toHaveValue("7.5");
   await expect(page.getByText(/Set aside 7\.5% of this week/)).toBeVisible();
   await shot(page, "06-budget-tax");
 });
@@ -244,6 +248,16 @@ test("backup, CSV, and restore work end to end", async ({ page, browser, baseURL
   await dialog(other).getByRole("button", { name: "Replace everything", exact: true }).click();
   await expect(other.getByText("Backup restored.")).toBeVisible();
   expect(await savedShiftCount(other)).toBe(1);
+  await expect(other.getByText(/^Last backup: /)).toBeVisible();
+
+  const damaged = JSON.parse(fs.readFileSync(backupPath, "utf8"));
+  damaged.shifts[0].takeHomeCents++;
+  const invalid = other.waitForEvent("filechooser");
+  await other.getByRole("button", { name: "Restore from backup", exact: true }).click();
+  await (await invalid).setFiles({ name: "invalid.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(damaged)) });
+  await expect(other.getByText(/inconsistent amounts/)).toBeVisible();
+  await expect(dialog(other)).toHaveCount(0);
+  expect(await savedShiftCount(other)).toBe(1);
   await fresh.close();
 });
 
@@ -271,7 +285,7 @@ test("the year-end report adds up a logged shift", async ({ page }) => {
   const totals = page.getByText(/^Totals for \d{4}$/);
   await expect(totals).toBeVisible();
   // 6 hours at $16.50 is $99.00, plus $180.00 in tips.
-  await expect(page.getByText("Total take-home", { exact: true }).locator("..")).toContainText("$279.00");
+  await expect(page.getByText("Total before withholding", { exact: true }).locator("..")).toContainText("$279.00");
   await shot(page, "11-year-report");
 
   const csvDownload = page.waitForEvent("download");
@@ -297,7 +311,7 @@ test("after the site moves, an old Home Screen app still opens its shifts and ex
   expect(opened?.fromServiceWorker()).toBe(true);
   expect(opened?.status()).toBe(200);
   await expect(page.getByText("Apron Pocket has a new address")).toBeVisible();
-  await expect(page.getByText(`127.0.0.1:4173${NEXT}`, { exact: true })).toBeVisible();
+  await expect(page.getByText(`${new URL(baseURL).host}${NEXT}`, { exact: true })).toBeVisible();
   await expect(page.getByText("Latest shift")).toBeVisible();
   expect(await savedShiftCount(page)).toBe(1);
   await shot(page, "12-moved-home-screen-app");
@@ -318,4 +332,213 @@ test("after the site moves, a browser tab on the old address goes to the new one
   // Same host, so the same browser storage: the tab only needs the new address.
   await page.waitForURL(`**${NEXT}settings`);
   await expect(page.getByText("Apron Pocket at its new address")).toBeVisible();
+});
+
+test("decimal comma saves the correct earnings and repeat opens a blank shift", async ({ page }) => {
+  await setUp(page);
+  await startShift(page, { hours: "5", tips: "12,50" });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Total hours entered.")).toBeVisible();
+  await expect(page.getByText("$95.00").first()).toBeVisible();
+  await expect(page.getByText(/[$]19.00/).first()).toBeVisible();
+  await shot(page, "11-decimal-comma");
+  await page.getByRole("button", { name: "Repeat shift setup", exact: true }).click();
+  await expect(field(page, "Hours")).toHaveValue("");
+  await expect(field(page, "Guest tips")).toHaveValue("");
+  await expect(field(page, "Sales")).toHaveValue("");
+  expect(await savedShiftCount(page)).toBe(1);
+});
+
+test("manual pay stub shows invalid inputs, accepts correction and saves", async ({ page }) => {
+  await setUp(page);
+  await page.getByRole("button", { name: "Scan pay stub", exact: true }).first().click();
+  await page.getByRole("button", { name: "Enter by hand", exact: true }).click();
+  await field(page, "Pay period start").fill("2026-02-29");
+  await field(page, "Pay period end").fill("2026-03-06");
+  await field(page, "Regular hours").fill("10,5");
+  await field(page, "Net pay").fill("1$2");
+  const save = page.getByRole("button", { name: "Save stub", exact: true });
+  await save.click();
+  await expect(page.getByText(/Enter valid YYYY-MM-DD/)).toBeVisible();
+  await field(page, "Pay period start").fill("2026-02-28");
+  await save.click();
+  await expect(page.getByText(/Check the hours and amounts/)).toBeVisible();
+  await page.getByRole("textbox", { name: /^Net pay/ }).fill("120,50");
+  await save.click();
+  await expect(page.getByText("2026-02-28 – 2026-03-06")).toBeVisible();
+  await expect(page.getByText(/Net .*120.50/).first()).toBeVisible();
+  await shot(page, "12-manual-stub");
+});
+
+test("an opening stall offers a safe retry with the saved shift intact", async ({ page }) => {
+  await setUp(page);
+  await startShift(page, { hours: "5", tips: "50" });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Total hours entered.")).toBeVisible();
+  await page.addInitScript(() => {
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (...args) {
+      if (args[0] !== "tiptracker") return open.apply(this, args);
+      IDBFactory.prototype.open = open;
+      return {}; // The first request never fires a success or error event.
+    };
+  });
+  await page.goto(APP, { waitUntil: "domcontentloaded" });
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  await expect(retry).toBeVisible({ timeout: 30000 });
+  await shot(page, "13-safe-retry");
+  await retry.click();
+  await expect(page.getByRole("button", { name: "Repeat last shift setup", exact: true })).toBeVisible();
+  expect(await savedShiftCount(page)).toBe(1);
+});
+
+test("a blocked database cannot silently open a stale local copy", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("tiptracker.v1", JSON.stringify({ profiles: [], roles: [], shifts: [] }));
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (...args) {
+      if (args[0] !== "tiptracker") return open.apply(this, args);
+      IDBFactory.prototype.open = open;
+      const request = {};
+      setTimeout(() => request.onblocked(), 0);
+      return request;
+    };
+  });
+  await page.goto(APP);
+  await expect(page.getByText(/Another tab is blocking/)).toBeVisible();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Skip", exact: true })).toBeVisible();
+});
+
+// Synthetic pay stubs keep payroll details out of the repository and screenshots.
+function stubPdf(lines) {
+  const content = "BT /F1 16 Tf 44 700 Td 30 TL " + lines.map((line) => "(" + line + ") Tj T*").join(" ") + " ET";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    "<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream",
+  ];
+  let pdf = "%PDF-1.4\n";
+  let table = "xref\n0 6\n0000000000 65535 f \n";
+  for (const [i, value] of objects.entries()) {
+    table += String(pdf.length).padStart(10, "0") + " 00000 n \n";
+    pdf += (i + 1) + " 0 obj\n" + value + "\nendobj\n";
+  }
+  return { name: "sample.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf + table + "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" + pdf.length + "\n%%EOF\n") };
+}
+
+async function selectFile(page, name, payload) {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name, exact: true }).click();
+  await (await chooser).setFiles(payload);
+}
+
+test("a textless PDF offers manual entry and the next PDF keeps its amounts on separate lines", async ({ page }) => {
+  await setUp(page);
+  await page.getByRole("button", { name: "Scan pay stub", exact: true }).first().click();
+  await selectFile(page, "Import a PDF", stubPdf([]));
+  await expect(page.getByText(/This PDF has no readable text/)).toBeVisible();
+  await selectFile(page, "Import a PDF", stubPdf(["Pay Period 11/09/2026 - 11/15/2026", "Gross Wages 569.25", "Gross Pay 899.25", "Net Pay 680.43"]));
+  await expect(field(page, "Pay period start")).toHaveValue("2026-11-09");
+  await expect(field(page, "Pay period end")).toHaveValue("2026-11-15");
+  await expect(field(page, "Gross wages")).toHaveValue("569.25");
+  await expect(field(page, "Gross pay")).toHaveValue("899.25");
+  await expect(field(page, "Net pay")).toHaveValue("680.43");
+  await expect(page.getByRole("checkbox", { name: "Keep the photo on this device" })).toHaveCount(0);
+  await shot(page, "13-pdf-review");
+});
+
+test("photo recognition stays on this origin and retention is opt-in", async ({ page, baseURL }) => {
+  await setUp(page);
+  const outbound = [];
+  page.context().on("request", (request) => {
+    const url = new URL(request.url());
+    if ((url.protocol === "http:" || url.protocol === "https:") && (url.origin !== baseURL || request.method() !== "GET")) {
+      outbound.push(url.origin + url.pathname);
+    }
+  });
+  await page.getByRole("button", { name: "Scan pay stub", exact: true }).first().click();
+  const base64 = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 1260;
+    c.height = 440;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = "black";
+    ctx.font = "50px sans-serif";
+    ["Payroll Sample", "Pay Period 11/09/2026 - 11/15/2026", "Gross Pay 899.25", "Net Pay 680.43"].forEach((line, i) => ctx.fillText(line, 50, 90 + i * 90));
+    return c.toDataURL().split(",")[1];
+  });
+  await selectFile(page, "Choose a photo", { name: "sample.png", mimeType: "image/png", buffer: Buffer.from(base64, "base64") });
+  const keep = page.getByRole("checkbox", { name: "Keep the photo on this device" });
+  await expect(keep).toBeVisible({ timeout: 45000 });
+  await expect(keep).not.toBeChecked();
+  await expect(field(page, "Net pay")).toHaveValue("680.43");
+  await field(page, "Pay period start").fill("2026-11-09");
+  await field(page, "Pay period end").fill("2026-11-15");
+  await keep.click();
+  await page.getByRole("button", { name: "Save stub", exact: true }).click();
+  await expect(page.getByText("2026-11-09 – 2026-11-15")).toBeVisible();
+  const show = page.getByRole("button", { name: "Show saved photo", exact: true });
+  await expect(show).toBeVisible();
+  await show.click();
+  await expect(page.getByRole("button", { name: "Hide saved photo", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Remove saved photo", exact: true }).click();
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Remove saved photo", exact: true }).click();
+  await dialog(page).getByRole("button", { name: "Remove photo", exact: true }).click();
+  await expect(page.getByText("The saved photo is included in full backups.")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("2026-11-09 – 2026-11-15")).toBeVisible();
+  await expect(page.getByText(/Net .*680.43/).first()).toBeVisible();
+  await expect(show).toHaveCount(0);
+  expect(outbound).toEqual([]);
+});
+
+test("budget only commits valid drafts and accounts for purchases and buffer transfers once", async ({ page }) => {
+  const tap = (name) => page.getByRole("button", { name, exact: true }).click();
+  const safe = page.getByText(/^This estimate subtracts bills/).locator("..");
+  await page.clock.setFixedTime(new Date("2026-11-19T16:00:00Z"));
+  await setUp(page);
+  await startShift(page, { hours: "5", tips: "117,50" });
+  await tap("Save");
+  await expect(page.getByText("Total hours entered.")).toBeVisible();
+  await page.goto(APP + "budget", { waitUntil: "domcontentloaded" });
+  await tap("My floor");
+  await field(page, "Weekly floor").fill("80,00");
+  await tap("Save weekly floor");
+  await expect(field(page, "Weekly floor")).toHaveValue("80");
+  await field(page, "Weekly floor").fill("1$2");
+  await expect(page.getByRole("button", { name: "Save weekly floor" })).toBeDisabled();
+  await page.reload();
+  await expect(field(page, "Weekly floor")).toHaveValue("80");
+  await field(page, "Percent of the week").fill("10,25");
+  await tap("Save percentage");
+  await expect(safe).toContainText("$179.50");
+  await field(page, "Envelope").fill("Gas");
+  await field(page, "Weekly amount").fill("30");
+  await tap("Add envelope");
+  await tap("Gas");
+  await expect(safe).toContainText("$149.50");
+  await field(page, "Spend this week").fill("12,50");
+  await tap("Log a spend");
+  await expect(page.getByText(/Gas: .*17.50 left/)).toBeVisible();
+  await expect(safe).toContainText("$149.50");
+  await field(page, "Work expense").fill("7,50");
+  await tap("Subtract from this week");
+  await expect(safe).toContainText("$142.00");
+  await tap("Set aside $120.00 from this week’s surplus");
+  await expect(safe).toContainText("$22.00");
+  await page.reload();
+  await expect(safe).toContainText("$22.00");
+  await tap("Undo this week’s transfer");
+  await expect(safe).toContainText("$142.00");
+  await tap("Why this number");
+  await shot(page, "14-budget");
+  await tap("Pro · Safe to spend this week");
+  await expect(page.getByText(/Every Pro tool is free in this version/)).toBeVisible();
+  await expect(page.getByText(/\$2\/month|Try 7 days|Buy \$/)).toHaveCount(0);
 });

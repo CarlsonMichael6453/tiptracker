@@ -1,4 +1,5 @@
 import { addDays, isCivilDate, weekRange } from "./dates";
+import { parseMoney } from "./money";
 import { speakMoney } from "./tipJar";
 
 /** A made-up KrowD / PeopleSoft stub. No real person or paycheck. */
@@ -208,7 +209,7 @@ export function parsePayStub(text: string): StubDraft {
   if (draft.grossWagesCents == null && draft.regularHours != null && draft.hourlyRateCents != null) {
     const regular = Math.round(draft.regularHours * draft.hourlyRateCents);
     const overtime = Math.round((draft.overtimeHours ?? 0) * draft.hourlyRateCents * 1.5);
-    draft.grossWagesCents = regular + overtime;
+    if (Number.isSafeInteger(regular + overtime)) draft.grossWagesCents = regular + overtime;
     draft.confidence.grossWagesCents = 0.45;
   }
   return draft;
@@ -346,7 +347,15 @@ function datesIn(line: string): string[] {
 }
 
 function numbersIn(line: string): number[] {
-  return [...line.matchAll(/\d+(?:,\d{3})*(?:\.\d+)?/g)].map((match) => Number(match[0].replace(/,/g, ""))).filter((value) => Number.isFinite(value));
+  const values: number[] = [];
+  for (const token of line.split(/[\s:=]+/)) {
+    if (!/^[\d$]/.test(token)) continue;
+    const parsed = parseMoney(token);
+    // Never shift the rate or gross amount into a malformed hours column.
+    if (parsed.status !== "ok") break;
+    values.push(parsed.cents / 100);
+  }
+  return values;
 }
 
 function firstNumber(line: string): number | null {
@@ -354,10 +363,12 @@ function firstNumber(line: string): number | null {
 }
 
 function lastMoney(line: string): number | null {
-  const matches = [...line.matchAll(/\$?\d{1,3}(?:,\d{3})*\.\d{2}\b/g)];
-  const last = matches[matches.length - 1];
+  // Match a whole amount. A three-digit prefix pattern used to read 1234.56 as 234.56.
+  const candidates = line.split(/[\s:=]+/).filter((token) => /[.,]\d{2}$/.test(token));
+  const last = candidates[candidates.length - 1];
   if (!last) return null;
-  return toCents(Number(last[0].replace(/[$,]/g, "")));
+  const parsed = parseMoney(last);
+  return parsed.status === "ok" ? parsed.cents : null;
 }
 
 function toCents(amount: number): number {

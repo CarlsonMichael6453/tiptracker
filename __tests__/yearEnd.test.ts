@@ -256,7 +256,7 @@ describe("summary text and printable page", () => {
     expect(text).toContain("year-end tip report, 2026");
     expect(text).toContain("Tip-outs paid: $90.00");
     expect(text).toContain("Net tips: $310.00");
-    expect(text).toContain("Total take-home: $375.00");
+    expect(text).toContain("Total before withholding: $375.00");
     expect(text).toContain("By job");
     expect(text).toContain("For reference, not tax advice");
     expect(TAX_NOTE).toMatch(/box 7/);

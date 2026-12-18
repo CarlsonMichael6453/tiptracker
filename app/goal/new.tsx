@@ -65,7 +65,7 @@ export default function NewGoal() {
 
   return (
     <Screen withHeader>
-      <Text style={{ color: palette.muted }}>This fills only when you set money aside. Logged take-home stays separate.</Text>
+      <Text style={{ color: palette.muted }}>This fills only when you set money aside. Logged earnings stay separate.</Text>
       <Field label="Name" value={name} onChange={setName} />
       <Field label="Target amount" value={target} onChange={setTarget} numeric />
       <Field label="Target date" value={date} onChange={(value) => { setDate(value); setPicked(false); }} />

@@ -1,5 +1,6 @@
 import { emptyBudget, type BudgetLedger } from "../budget/types";
 import type { BillFrequency, BudgetBill } from "./budget";
+import { isStubPhoto } from "../scan/photo";
 import type { WebState } from "../db/types";
 import type {
   AppearanceSettings,
@@ -14,6 +15,8 @@ import type {
   TipOutLineRecord,
   TipShareLineRecord,
 } from "../domain/types";
+import { computeShift } from "./shift";
+import { clockDurationMinutes } from "./hours";
 import { isCivilDate } from "./dates";
 import { parseAppearance } from "../ui/appearance";
 import { resolveGoalStyle } from "./goalStyle";
@@ -100,6 +103,11 @@ export function parseBackup(json: string): ParseBackupResult {
     return fail("This backup is missing profiles, roles, or shifts.");
   }
 
+  // Earlier v1 exports can omit newer collections. Never turn a damaged
+  // collection into an empty one during a full-ledger replacement.
+  for (const key of ["goals", "goalEntries", "payStubs", "budgets"]) {
+    if (key in raw && !Array.isArray(raw[key])) return fail("This backup has an unreadable " + key + " list.");
+  }
   const profiles: Profile[] = [];
   const profileIds = new Set<string>();
   for (const item of raw.profiles) {
@@ -111,26 +119,43 @@ export function parseBackup(json: string): ParseBackupResult {
   }
 
   const roles: Role[] = [];
-  const roleIds = new Set<string>();
+  const roleOwners = new Map<string, string>();
   const roleNames = new Set<string>();
   for (const item of raw.roles) {
     const role = readRole(item, profileIds);
     if (!role) return fail("This backup has a role that cannot be read.");
-    if (roleIds.has(role.id)) return fail("This backup has two roles with the same id.");
+    if (roleOwners.has(role.id)) return fail("This backup has two roles with the same id.");
     const nameKey = `${role.profileId}:${role.name.toLowerCase()}`;
     if (roleNames.has(nameKey)) return fail("This backup has two roles with the same name on one profile.");
-    roleIds.add(role.id);
+    roleOwners.set(role.id, role.profileId);
     roleNames.add(nameKey);
     roles.push(role);
   }
 
+  for (const profile of profiles) {
+    if (!profile.lastRoleId) continue;
+    const owner = roleOwners.get(profile.lastRoleId);
+    if (owner && owner !== profile.id) return fail("A profile points to another profile’s role.");
+    if (!owner) profile.lastRoleId = null;
+  }
+  const tipOutIds = new Set<string>();
+  const tipShareIds = new Set<string>();
   const shifts: ShiftRecord[] = [];
-  const shiftIds = new Set<string>();
+  const shiftOwners = new Map<string, string>();
   for (const item of raw.shifts) {
-    const shift = readShift(item, profileIds, roleIds);
+    const shift = readShift(item, profileIds, roleOwners);
     if (!shift) return fail("This backup has a shift that cannot be read.");
-    if (shiftIds.has(shift.id)) return fail("This backup has two shifts with the same id.");
-    shiftIds.add(shift.id);
+    if (shiftOwners.has(shift.id)) return fail("This backup has two shifts with the same id.");
+    if (!matchesShiftInputs(shift)) return fail("A shift has inconsistent amounts. Your current records are unchanged.");
+    for (const line of shift.tipOutLines) {
+      if (tipOutIds.has(line.id)) return fail("This backup has a duplicate tip-out line.");
+      tipOutIds.add(line.id);
+    }
+    for (const line of shift.tipShareLines) {
+      if (tipShareIds.has(line.id)) return fail("This backup has a duplicate tip share line.");
+      tipShareIds.add(line.id);
+    }
+    shiftOwners.set(shift.id, shift.profileId);
     shifts.push(shift);
   }
 
@@ -174,12 +199,18 @@ export function parseBackup(json: string): ParseBackupResult {
     const ledger = readBudget(item, profileIds);
     if (!ledger) return fail("This backup has a budget that cannot be read.");
     if (budgetProfiles.has(ledger.profileId)) return fail("This backup has two budgets for the same profile.");
+    for (const chip of ledger.cash) {
+      const owner = chip.shiftId && shiftOwners.get(chip.shiftId);
+      if (owner && owner !== ledger.profileId) return fail("A cash record points to another profile’s shift.");
+    }
     budgetProfiles.add(ledger.profileId);
     budgets.push(ledger);
   }
 
   const kv = readKv(raw.kv);
-  if (!kv) return fail("This backup has settings that cannot be read.");
+  if (!kv || (kv.active_profile_id != null && !profileIds.has(kv.active_profile_id))) return fail("This backup has settings that cannot be read.");
+
+  if (kv.last_backup_on != null && !isCivilDate(kv.last_backup_on)) return fail("This backup has an invalid last-backup date.");
 
   const exportedAt = typeof raw.exportedAt === "string" && raw.exportedAt.trim() ? raw.exportedAt : new Date().toISOString();
   return {
@@ -213,7 +244,7 @@ function isId(value: unknown): value is string {
 }
 
 function isInt(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value);
+  return typeof value === "number" && Number.isSafeInteger(value);
 }
 
 function isNonNegInt(value: unknown): value is number {
@@ -304,13 +335,13 @@ function readTipOutDefault(raw: unknown): TipOutDefault | null {
   };
 }
 
-function readShift(raw: unknown, profileIds: Set<string>, roleIds: Set<string>): ShiftRecord | null {
+function readShift(raw: unknown, profileIds: Set<string>, roleOwners: Map<string, string>): ShiftRecord | null {
   if (!isRecord(raw) || !isId(raw.id) || !isId(raw.profileId) || !profileIds.has(raw.profileId)) return null;
   if (typeof raw.roleName !== "string" || !raw.roleName.trim()) return null;
   if (typeof raw.shiftDate !== "string" || !isCivilDate(raw.shiftDate)) return null;
   if (raw.hoursMode !== "clock" && raw.hoursMode !== "duration") return null;
   if (raw.hoursMode === "clock") {
-    if (!isNonNegInt(raw.startMinutes) || !isNonNegInt(raw.endMinutes) || raw.startMinutes === raw.endMinutes) return null;
+    if (!isNonNegInt(raw.startMinutes) || !isNonNegInt(raw.endMinutes) || clockDurationMinutes(raw.startMinutes, raw.endMinutes) !== raw.durationMinutes) return null;
     if (!isInt(raw.durationMinutes) || raw.durationMinutes < 1 || raw.durationMinutes > 1439) return null;
   } else {
     if (raw.startMinutes != null || raw.endMinutes != null) return null;
@@ -339,8 +370,10 @@ function readShift(raw: unknown, profileIds: Set<string>, roleIds: Set<string>):
   // A missing role (deleted after the shift was logged) keeps the name and drops the id.
   let resolvedRoleId: string | null;
   if (raw.roleId == null) resolvedRoleId = null;
-  else if (isId(raw.roleId) && roleIds.has(raw.roleId)) resolvedRoleId = raw.roleId;
-  else if (isId(raw.roleId)) resolvedRoleId = null;
+  else if (isId(raw.roleId) && roleOwners.has(raw.roleId)) {
+    if (roleOwners.get(raw.roleId) !== raw.profileId) return null;
+    resolvedRoleId = raw.roleId;
+  } else if (isId(raw.roleId)) resolvedRoleId = null;
   else return null;
   if (!Array.isArray(raw.tipOutLines) || !Array.isArray(raw.tipShareLines)) return null;
   const tipOutLines: TipOutLineRecord[] = [];
@@ -388,6 +421,29 @@ function readShift(raw: unknown, profileIds: Set<string>, roleIds: Set<string>):
     tipOutLines,
     tipShareLines,
   };
+}
+
+/** Reproduce v1 earnings before either storage backend starts replacing data. */
+function matchesShiftInputs(shift: ShiftRecord): boolean {
+  if (shift.tipShareMode !== "itemized" && shift.tipShareLines.length) return false;
+  if (!Number.isSafeInteger(shift.wageCents * shift.durationMinutes)) return false;
+  for (const line of shift.tipOutLines) {
+    if (line.kind === "flat") {
+      if (line.basisPoints !== null) return false;
+    } else {
+      const base = line.kind === "percent_of_sales" ? shift.salesCents : shift.guestTipsCents;
+      if (base == null || base < 0 || line.basisPoints == null || !Number.isSafeInteger(base * line.basisPoints)) return false;
+    }
+  }
+  const result = computeShift({
+    ...shift,
+    tipShareTotalCents: shift.tipShareCents,
+    settlement: shift.tipOutSettlement,
+  });
+  const totals = ["guestTipsCents", "tipShareCents", "grossTipsCents", "tipOutTotalCents",
+    "wageEarningsCents", "netTipsCents", "takeHomeCents"] as const;
+  return totals.every((key) => shift[key] === result[key]) &&
+    result.tipOutLines.every((line, index) => line.amountCents === shift.tipOutLines[index]?.amountCents);
 }
 
 function readTipOutLine(raw: unknown): TipOutLineRecord | null {
@@ -451,7 +507,7 @@ function readGoalEntry(raw: unknown, goalIds: Set<string>): GoalEntry | null {
 function readPayStub(raw: unknown, profileIds: Set<string>): PayStub | null {
   if (!isRecord(raw) || !isId(raw.id) || !isId(raw.profileId) || !profileIds.has(raw.profileId)) return null;
   if (typeof raw.periodStart !== "string" || !isCivilDate(raw.periodStart)) return null;
-  if (typeof raw.periodEnd !== "string" || !isCivilDate(raw.periodEnd)) return null;
+  if (typeof raw.periodEnd !== "string" || !isCivilDate(raw.periodEnd) || raw.periodEnd < raw.periodStart) return null;
   if (raw.payDate != null && (typeof raw.payDate !== "string" || !isCivilDate(raw.payDate))) return null;
   const numbers = [
     raw.regularMinutes,
@@ -465,6 +521,7 @@ function readPayStub(raw: unknown, profileIds: Set<string>): PayStub | null {
     raw.netPayCents,
   ];
   if (!numbers.every(isInt) || typeof raw.createdAt !== "string") return null;
+  if (![raw.regularMinutes, raw.overtimeMinutes, raw.hourlyRateCents].every(isNonNegInt)) return null;
   const regularMinutes = raw.regularMinutes as number;
   const overtimeMinutes = raw.overtimeMinutes as number;
   const hourlyRateCents = raw.hourlyRateCents as number;
@@ -482,10 +539,10 @@ function readPayStub(raw: unknown, profileIds: Set<string>): PayStub | null {
   }
   const confidence: Record<string, number> = {};
   for (const [key, value] of Object.entries(raw.confidence)) {
-    if (typeof value !== "number") return null;
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1) return null;
     confidence[key] = value;
   }
-  if (raw.photoDataUrl != null && typeof raw.photoDataUrl !== "string") return null;
+  if (raw.photoDataUrl != null && !isStubPhoto(raw.photoDataUrl)) return null;
   return {
     id: raw.id,
     profileId: raw.profileId,
@@ -511,15 +568,24 @@ function readPayStub(raw: unknown, profileIds: Set<string>): PayStub | null {
 function readBudget(raw: unknown, profileIds: Set<string>): BudgetLedger | null {
   if (!isRecord(raw) || !isId(raw.profileId) || !profileIds.has(raw.profileId)) return null;
   const base = emptyBudget(raw.profileId);
+  if ("baselineMode" in raw && raw.baselineMode !== "floor" && raw.baselineMode !== "percentile") return null;
+  if ("reminders" in raw && typeof raw.reminders !== "boolean") return null;
   const baselineMode = raw.baselineMode === "floor" || raw.baselineMode === "percentile" ? raw.baselineMode : base.baselineMode;
-  if (raw.floorCents != null && !isNonNegInt(raw.floorCents)) return null;
-  if (raw.taxBps != null && !isNonNegInt(raw.taxBps)) return null;
-  if (raw.bufferCents != null && !isNonNegInt(raw.bufferCents)) return null;
-  if (raw.bills != null && !Array.isArray(raw.bills)) return null;
-  if (raw.envelopes != null && !Array.isArray(raw.envelopes)) return null;
-  if (raw.spends != null && !Array.isArray(raw.spends)) return null;
-  if (raw.cash != null && !Array.isArray(raw.cash)) return null;
-  if (raw.taxEntries != null && !Array.isArray(raw.taxEntries)) return null;
+  if ("floorCents" in raw && !isNonNegInt(raw.floorCents)) return null;
+  if ("taxBps" in raw && (!isNonNegInt(raw.taxBps) || raw.taxBps > 10000)) return null;
+  if ("bufferCents" in raw && !isNonNegInt(raw.bufferCents)) return null;
+  let bufferTransfer: BudgetLedger["bufferTransfer"];
+  if (raw.bufferTransfer != null) {
+    const transfer = raw.bufferTransfer;
+    if (!isRecord(transfer) || typeof transfer.weekStart !== "string" || !isCivilDate(transfer.weekStart) ||
+        !isInt(transfer.cents) || !isNonNegInt(raw.bufferCents) || !isNonNegInt(raw.bufferCents - transfer.cents)) return null;
+    bufferTransfer = { weekStart: transfer.weekStart, cents: transfer.cents };
+  }
+  if ("bills" in raw && !Array.isArray(raw.bills)) return null;
+  if ("envelopes" in raw && !Array.isArray(raw.envelopes)) return null;
+  if ("spends" in raw && !Array.isArray(raw.spends)) return null;
+  if ("cash" in raw && !Array.isArray(raw.cash)) return null;
+  if ("taxEntries" in raw && !Array.isArray(raw.taxEntries)) return null;
 
   const bills: BudgetBill[] = [];
   for (const bill of (raw.bills ?? []) as unknown[]) {
@@ -527,6 +593,9 @@ function readBudget(raw: unknown, profileIds: Set<string>): BudgetLedger | null 
     if (bill.frequency !== "weekly" && bill.frequency !== "monthly" && bill.frequency !== "yearly") return null;
     const frequency: BillFrequency = bill.frequency;
     if (!isInt(bill.dueDay)) return null;
+    if (frequency === "weekly" ? bill.dueDay < 0 || bill.dueDay > 6 : bill.dueDay < 1 || bill.dueDay > 31) return null;
+    if (frequency === "yearly" && bill.dueMonth == null) return null;
+    if ("sinking" in bill && typeof bill.sinking !== "boolean") return null;
     if (bill.dueMonth != null && (!isInt(bill.dueMonth) || bill.dueMonth < 1 || bill.dueMonth > 12)) return null;
     bills.push({
       id: bill.id,
@@ -548,6 +617,7 @@ function readBudget(raw: unknown, profileIds: Set<string>): BudgetLedger | null 
     if (!isRecord(spend) || !isId(spend.id) || typeof spend.name !== "string" || !isInt(spend.cents)) return null;
     if (typeof spend.date !== "string" || !isCivilDate(spend.date) || typeof spend.category !== "string") return null;
     if (spend.envelopeId != null && !isId(spend.envelopeId)) return null;
+    if ("work" in spend && typeof spend.work !== "boolean") return null;
     spends.push({
       id: spend.id,
       envelopeId: spend.envelopeId ?? null,
@@ -562,6 +632,7 @@ function readBudget(raw: unknown, profileIds: Set<string>): BudgetLedger | null 
   for (const chip of (raw.cash ?? []) as unknown[]) {
     if (!isRecord(chip) || !isId(chip.id) || !isInt(chip.cents) || typeof chip.date !== "string" || !isCivilDate(chip.date)) return null;
     if (chip.shiftId != null && !isId(chip.shiftId)) return null;
+    if ("deposited" in chip && typeof chip.deposited !== "boolean") return null;
     cash.push({ id: chip.id, shiftId: chip.shiftId ?? null, cents: chip.cents, deposited: chip.deposited === true, date: chip.date });
   }
   const taxEntries = [];
@@ -571,11 +642,15 @@ function readBudget(raw: unknown, profileIds: Set<string>): BudgetLedger | null 
     }
     taxEntries.push({ id: entry.id, weekStart: entry.weekStart, cents: entry.cents });
   }
+  for (const list of [bills, envelopes, spends, cash, taxEntries]) {
+    if (new Set(list.map((item) => item.id)).size !== list.length) return null;
+  }
   return {
     profileId: raw.profileId,
     baselineMode,
     floorCents: isNonNegInt(raw.floorCents) ? raw.floorCents : base.floorCents,
     taxBps: isNonNegInt(raw.taxBps) ? raw.taxBps : base.taxBps,
+    ...(bufferTransfer ? { bufferTransfer } : {}),
     bufferCents: isNonNegInt(raw.bufferCents) ? raw.bufferCents : base.bufferCents,
     reminders: raw.reminders === true,
     bills,

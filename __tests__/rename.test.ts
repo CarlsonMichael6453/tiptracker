@@ -33,7 +33,7 @@ describe("Apron Pocket name", () => {
   });
 
   test("the welcome page and the web shells use the new name", () => {
-    expect(read("app/welcome.tsx")).toContain("Apron Pocket is a private record of your shifts, tips, and take-home.");
+    expect(read("app/welcome.tsx")).toContain("Apron Pocket is a private record of your shifts, tips, and earnings before withholding.");
     for (const file of ["public/index.html", "app/+html.tsx"]) {
       const text = read(file);
       expect(text).toContain('content="Apron Pocket"');

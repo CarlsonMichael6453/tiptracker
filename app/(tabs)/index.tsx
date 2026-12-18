@@ -120,7 +120,7 @@ export default function Home() {
         <Button label="Log shift" onPress={() => router.push("/shift/new")} />
       </TourAnchor>
       <Card>
-        <Muted>This week</Muted>
+        <Muted>This week · before tax</Muted>
         {shownTakeHome == null ? (
           <Text style={{ color: palette.text, fontSize: 22, fontWeight: "700" }}>{shownWeekLabel}</Text>
         ) : (
@@ -155,6 +155,9 @@ export default function Home() {
       ) : (
         <Muted>No shifts yet. Log tonight when you clock out.</Muted>
       )}
+      {!demo.active && latest?.roleId && latest.profileId === activeProfile.id ? (
+        <Button label="Repeat last shift setup" kind="secondary" onPress={() => router.push({ pathname: "/shift/new", params: { repeat: latest.id } })} />
+      ) : null}
       {db && !demo.active ? <BackupNudge db={db} hasShifts={latest != null} refreshKey={visits} /> : null}
     </Screen>
   );

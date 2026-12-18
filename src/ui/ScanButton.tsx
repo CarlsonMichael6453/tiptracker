@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Pressable } from "react-native";
+import { Platform, Pressable } from "react-native";
 import { useTheme } from "./theme";
 import { TourAnchor } from "./TourLayer";
 
@@ -11,7 +11,7 @@ export function ScanButton() {
     <TourAnchor id="scan-stub">
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Scan pay stub"
+      accessibilityLabel={Platform.OS === "web" ? "Scan pay stub" : "Add pay stub"}
       onPress={() => router.push("/stub/scan")}
       style={{
         width: 44,
@@ -24,7 +24,7 @@ export function ScanButton() {
         borderColor: palette.line,
       }}
     >
-      <Ionicons name="camera-outline" size={22} color={palette.text} />
+      <Ionicons name={Platform.OS === "web" ? "camera-outline" : "receipt-outline"} size={22} color={palette.text} />
     </Pressable>
     </TourAnchor>
   );

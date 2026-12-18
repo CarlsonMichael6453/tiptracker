@@ -22,6 +22,7 @@ import {
 type AppContextValue = {
   ready: boolean;
   bootError: string | null;
+  retryBoot: () => void;
   db: AppDatabase | null;
   profiles: Profile[];
   activeProfile: Profile | null;
@@ -44,6 +45,12 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [bootError, setBootError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const retryBoot = useCallback(() => {
+    setReady(false);
+    setBootError(null);
+    setAttempt((value) => value + 1);
+  }, []);
   const [db, setDb] = useState<AppDatabase | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [activeProfile, setActiveProfile] = useState<Profile | null>(null);
@@ -75,11 +82,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    const timer = setTimeout(() => {
+      if (!cancelled) setBootError("Opening your shifts is taking longer than expected.");
+    }, 12000);
     (async () => {
       try {
         const database = await openDatabase();
         if (cancelled) return;
-        setDb(database);
         const [list, activeId, appearanceValue, seen, guest] = await Promise.all([
           listProfiles(database),
           getActiveProfileId(database),
@@ -89,10 +98,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ]);
         let active = activeId ? list.find((profile) => profile.id === activeId) ?? null : null;
         if (!active && list[0]) {
+          if (cancelled) return;
           active = list[0];
           await setActiveProfileId(database, list[0].id);
         }
         if (cancelled) return;
+        setDb(database);
+        setBootError(null);
         setProfiles(list);
         setActiveProfile(active);
         setAppearanceState(appearanceValue);
@@ -104,12 +116,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         setBootError(error instanceof Error ? error.message : "Could not open Apron Pocket.");
         setReady(true);
+      } finally {
+        clearTimeout(timer);
       }
     })();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, []);
+  }, [attempt]);
 
   const setActive = useCallback(
     async (id: string) => {
@@ -173,6 +188,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       ready,
       bootError,
+      retryBoot,
       db,
       profiles,
       activeProfile,
@@ -187,7 +203,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       guestBrowsing,
       startGuestBrowsing,
     }),
-    [ready, bootError, db, profiles, activeProfile, appearance, reload, setActive, updateAppearance, saveProfileAppearance, saveTipJar, welcomeSeen, markWelcomeSeen, guestBrowsing, startGuestBrowsing],
+    [ready, bootError, retryBoot, db, profiles, activeProfile, appearance, reload, setActive, updateAppearance, saveProfileAppearance, saveTipJar, welcomeSeen, markWelcomeSeen, guestBrowsing, startGuestBrowsing],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

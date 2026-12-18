@@ -1,4 +1,8 @@
 import { addDays, weekdayIndex } from "./dates";
+import type { BudgetLedger, CashChip } from "../budget/types";
+import type { ShiftRecord } from "../domain/types";
+import { cashSplitOf } from "./shift";
+import { centsToPlain, csvCell } from "./shiftExport";
 import { roundDiv } from "./money";
 
 export type BaselineMode = "floor" | "percentile";
@@ -62,6 +66,8 @@ export type SafeToSpend = {
   taxCents: number;
   goalsCents: number;
   envelopesCents: number;
+  spentCents: number;
+  bufferTransferCents: number;
 };
 
 export function safeToSpend(input: {
@@ -70,8 +76,15 @@ export function safeToSpend(input: {
   taxCents: number;
   goalSetAsideCents: number;
   envelopeRemainingCents: number;
+  spentCents?: number;
+  bufferTransferCents?: number;
 }): SafeToSpend {
-  const leftCents = input.incomeCents - input.billsCents - input.taxCents - input.goalSetAsideCents - input.envelopeRemainingCents;
+  // Spending from an envelope decreases both cash and the amount still reserved.
+  // A purchase must never increase available money, including when the envelope goes over.
+  const spentCents = input.spentCents ?? 0;
+  const bufferTransferCents = input.bufferTransferCents ?? 0;
+  const leftCents = input.incomeCents - input.billsCents - input.taxCents - input.goalSetAsideCents
+    - input.envelopeRemainingCents - spentCents - bufferTransferCents;
   return {
     leftCents,
     incomeCents: input.incomeCents,
@@ -79,6 +92,8 @@ export function safeToSpend(input: {
     taxCents: input.taxCents,
     goalsCents: input.goalSetAsideCents,
     envelopesCents: input.envelopeRemainingCents,
+    spentCents,
+    bufferTransferCents,
   };
 }
 
@@ -93,6 +108,40 @@ export function drawFromBuffer(takeHomeCents: number, baselineCents: number, buf
   return { drawnCents, bufferCents: Math.max(0, bufferCents) - drawnCents };
 }
 
+/** A tap records one transfer. Undo reverses that exact amount even if earnings changed. */
+export function moveBuffer(ledger: BudgetLedger, weekStart: string, cents: number): BudgetLedger {
+  const transfer = ledger.bufferTransfer;
+  if (transfer?.weekStart === weekStart) {
+    if (cents !== 0) return ledger;
+    const updated = { ...ledger, bufferCents: ledger.bufferCents - transfer.cents };
+    delete updated.bufferTransfer;
+    return updated;
+  }
+  if (!Number.isSafeInteger(cents) || cents === 0) return ledger;
+  const bufferCents = ledger.bufferCents + cents;
+  if (!Number.isSafeInteger(bufferCents) || bufferCents < 0) return ledger;
+  return { ...ledger, bufferCents, bufferTransfer: { weekStart, cents } };
+}
+
+/** A split shift adds the cash actually kept, including shared tips and cash-paid tip-out. */
+export function cashOnHand(ledger: BudgetLedger, shifts: ShiftRecord[]): CashChip[] {
+  const known = new Set(ledger.cash.map((chip) => chip.shiftId));
+  const cash = [...ledger.cash];
+  for (const shift of shifts) {
+    if (known.has(shift.id)) continue;
+    const split = cashSplitOf({
+      ...shift,
+      cashTipsCents: shift.cashTipsCents ?? 0,
+      cardTipsCents: shift.cardTipsCents ?? 0,
+      settlement: shift.tipOutSettlement,
+    });
+    if (split && split.cashLeftTonightCents !== 0) {
+      cash.push({ id: "shift-" + shift.id, shiftId: shift.id, cents: split.cashLeftTonightCents, deposited: false, date: shift.shiftDate });
+    }
+  }
+  return cash;
+}
+
 export function envelopeRemaining(weeklyCents: number, spentCents: number): number {
   return Math.max(0, weeklyCents - spentCents);
 }
@@ -104,8 +153,8 @@ export function realAfterExpenses(takeHomeCents: number, expenseCents: number): 
 export function budgetCsv(rows: { type: string; date: string; name: string; cents: number }[]): string {
   const lines = ["type,date,name,amount"];
   for (const row of rows) {
-    const amount = (row.cents / 100).toFixed(2);
-    lines.push(`${row.type},${row.date},${csvCell(row.name)},${amount}`);
+    const amount = centsToPlain(row.cents);
+    lines.push(`${csvCell(row.type)},${csvCell(row.date)},${csvCell(row.name)},${amount}`);
   }
   return lines.join("\n");
 }
@@ -115,9 +164,4 @@ function billHits(bill: BudgetBill, iso: string): boolean {
   const [, month, day] = iso.split("-").map(Number);
   if (bill.frequency === "monthly") return day === bill.dueDay;
   return month === bill.dueMonth && day === bill.dueDay;
-}
-
-function csvCell(value: string): string {
-  if (/[",\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
-  return value;
 }

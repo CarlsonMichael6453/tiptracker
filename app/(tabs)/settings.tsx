@@ -211,27 +211,34 @@ function SettingsContent() {
 
   const saveBackup = async () => {
     setBackupMessage(null);
-    const json = await exportBackup(database);
+    const today = todayCivil();
+    const json = await exportBackup(database, today);
     const filename = backupFilename();
     const result = await shareOrDownload(json, filename, "application/json;charset=utf-8");
+    // A native share sheet can close after cancellation as well as success.
+    if (result === "opened" && !(await ask({
+      title: "Did you save your backup?",
+      message: "Check for the JSON file in your chosen location before marking it saved.",
+      confirm: "I saved it",
+      cancel: "Not yet",
+    }))) return;
     if (result === "unavailable") {
       setBackupText(json);
       return;
     }
     setBackupText(null);
     if (result === "cancelled") return;
-    const today = todayCivil();
     await markBackedUp(database, today);
     setLastBackup(today);
     setBackupMessage(
-      result === "shared" ? `Saved ${filename}. Keep it somewhere other than this phone, like Files or your email.` : `Downloaded ${filename}.`,
+      result === "shared" || result === "opened" ? `Saved ${filename}. Keep it in a private location.` : `Downloaded ${filename}.`,
     );
   };
 
   const makeCsv = async () => {
     const csv = shiftsToCsv(await listShifts(database, profile.id));
     const result = await shareOrDownload(csv, csvFilename(profile.name), "text/csv;charset=utf-8");
-    // Phones' native builds have no file sharing here yet, so they get the text to copy.
+    // Allow copying if sharing is unavailable.
     setExportText(result === "unavailable" ? csv : null);
   };
 
@@ -242,7 +249,7 @@ function SettingsContent() {
       setBackupMessage(parsed.error);
       return;
     }
-    confirmReplaceWithBackup(() => {
+    confirmReplaceWithBackup(parsed.backup, () => {
       void importBackup(database, json).then(async (result) => {
         if (!result.ok) {
           setBackupMessage(result.error);
@@ -253,7 +260,8 @@ function SettingsContent() {
         setBackupText(null);
         setBackupMessage("Backup restored.");
         await reload();
-      });
+        setLastBackup(await readLastBackup(database));
+      }).catch(() => setBackupMessage("Could not finish restoring. Check your saved shifts before trying again."));
     });
   };
 
@@ -270,7 +278,10 @@ function SettingsContent() {
       });
       return;
     }
-    setShowPaste(true);
+    void pickNativeBackup().then((text) => {
+      if (text != null) void applyBackup(text);
+    }).catch(() => setBackupMessage("Could not read the backup. Select a JSON file or paste the backup text."));
+
   };
 
   const move = async (index: number, direction: -1 | 1) => {
@@ -362,6 +373,7 @@ function SettingsContent() {
             ? "A CSV is this profile’s shifts. A backup is everything: profiles, roles, shifts, bills, envelopes, goals, pay stubs, and settings. Shifts live only in this browser, so a copy elsewhere is the only backup."
             : "A CSV is this profile’s shifts, as text you can copy. A backup is everything: profiles, roles, shifts, bills, envelopes, goals, pay stubs, and settings. Shifts live only on this phone, so a copy elsewhere is the only backup."}
         </Muted>
+        <Muted>Backups are unencrypted and can include pay-stub photos from every profile. Keep files and copied text private. CSV files cannot restore your ledger.</Muted>
         <Muted>{lastBackupLabel(lastBackup)}</Muted>
         <Button label="Make a CSV of my shifts" kind="secondary" onPress={() => void makeCsv()} />
         {exportText ? (
@@ -370,13 +382,16 @@ function SettingsContent() {
           </Text>
         ) : null}
         <Button label="Year-end tip report" kind="secondary" onPress={() => router.push("/report/year")} />
-        <Button label="Save a backup" kind="secondary" onPress={() => void saveBackup()} />
+        <Button label="Save a backup" kind="secondary" onPress={() => void saveBackup().catch(() => setBackupMessage("Could not finish the backup. Check for the file and try again."))} />
         {backupText ? (
           <Text selectable style={{ color: palette.text, fontSize: 12 }}>
             {backupText}
           </Text>
         ) : null}
         <Button label="Restore from backup" kind="secondary" onPress={startRestore} />
+        {Platform.OS !== "web" ? (
+          <Button label={showPaste ? "Hide backup text" : "Paste backup text"} kind="secondary" onPress={() => setShowPaste(!showPaste)} />
+        ) : null}
         {showPaste ? (
           <>
             <Field
@@ -461,6 +476,21 @@ function csvFilename(profileName: string): string {
   return `apron-pocket-${safe}-${day}.csv`;
 }
 
+async function pickNativeBackup(): Promise<string | null> {
+  const picker = await import("expo-document-picker");
+  const { File, Paths } = await import("expo-file-system");
+  const result = await picker.getDocumentAsync({ type: ["application/json", "text/plain"], copyToCacheDirectory: true });
+  if (result.canceled || !result.assets[0]) return null;
+  const file = new File(result.assets[0].uri);
+  try {
+    return await file.text();
+  } finally {
+    // Never delete the selected original. Only remove the picker’s cache copy.
+    const cache = Paths.cache.uri.replace(/\/$/, "") + "/";
+    if (file.uri.startsWith(cache) && file.exists) file.delete();
+  }
+}
+
 function pickTextFileOnWeb(): Promise<string | null> {
   if (Platform.OS !== "web") return Promise.resolve(null);
   const web = globalThis as unknown as {
@@ -500,11 +530,11 @@ function pickTextFileOnWeb(): Promise<string | null> {
   });
 }
 
-function confirmReplaceWithBackup(onYes: () => void): void {
+function confirmReplaceWithBackup(backup: { profiles: unknown[]; shifts: unknown[]; payStubs: unknown[] }, onYes: () => void): void {
   void ask({
     title: "Replace everything with this backup?",
     message:
-      "This removes every profile, shift, goal, bill, and pay stub that’s here now, then loads the backup. Apron Pocket does not keep a copy of what is here now.",
+      `This backup contains ${backup.profiles.length} profile(s), ${backup.shifts.length} shift(s) and ${backup.payStubs.length} pay stub(s). Restoring replaces all current records. Save a separate backup first to keep them.`,
     cancel: "Cancel",
     confirm: "Replace everything",
     destructive: true,

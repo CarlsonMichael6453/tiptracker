@@ -1,3 +1,9 @@
+/// <reference types="node" />
+import type { SQLiteDatabase } from "expo-sqlite";
+import { SCHEMA_SQL } from "../src/db/schema";
+import type { BackupDocument } from "../src/calc/backup";
+import { readLastBackup } from "../src/repo/backupState";
+
 jest.mock("expo-crypto", () => ({
   randomUUID: () => `id-${Math.random().toString(16).slice(2)}`,
 }));
@@ -9,7 +15,7 @@ import { createMemoryWebDatabase } from "../src/db/webStore";
 import { exportBackup, importBackup } from "../src/repo/backup";
 import { createGoal, listGoalEntries, listGoals, addGoalEntry } from "../src/repo/goals";
 import { saveBudget, getBudget } from "../src/repo/budget";
-import { createPayStub, listPayStubs } from "../src/repo/payStubs";
+import { createPayStub, listPayStubs, removeStubPhoto } from "../src/repo/payStubs";
 import {
   countAll,
   createProfile,
@@ -238,4 +244,119 @@ describe("JSON backup restore", () => {
     expect(shiftTotals(after).count).toBeGreaterThan(0);
     expect(totals.count).toBeGreaterThan(shiftTotals(after).count);
   });
+});
+
+// Exercise the native repository queries and constraints against actual SQLite.
+// Node 22.13+ exposes node:sqlite without an experimental command-line flag.
+function sqliteFixture() {
+  const { DatabaseSync } = process.getBuiltinModule("node:sqlite") as typeof import("node:sqlite");
+  const sql = new DatabaseSync(":memory:");
+  sql.exec(SCHEMA_SQL);
+  type Param = string | number | null;
+  const db = {
+    async runAsync(query: string, ...params: Param[]) { return sql.prepare(query).run(...params); },
+    async getFirstAsync(query: string, ...params: Param[]) { return sql.prepare(query).get(...params) ?? null; },
+    async getAllAsync(query: string, ...params: Param[]) { return sql.prepare(query).all(...params); },
+    async withTransactionAsync(work: () => Promise<void>) {
+      sql.exec("BEGIN");
+      try {
+        await work();
+        sql.exec("COMMIT");
+      } catch (error) {
+        sql.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  } as unknown as SQLiteDatabase;
+  return { db, sql };
+}
+
+test("a browser export transfers all records, media and the backup day to SQLite and back", async () => {
+  const { db: source, profileId, totals } = await seed();
+  const fixture = sqliteFixture();
+  const photo = "data:image/png;base64,iVBORw0KGgo=";
+  try {
+    await source.update((state) => { state.payStubs[0]!.photoDataUrl = photo; });
+    const json = await exportBackup(source, "2026-11-26");
+    expect(await readLastBackup(source)).toBeNull();
+    expect((await importBackup(fixture.db, json)).ok).toBe(true);
+    const roundTrip = JSON.parse(await exportBackup(fixture.db)) as BackupDocument;
+    expect(shiftTotals(roundTrip.shifts)).toEqual(totals);
+    expect(roundTrip.roles).toHaveLength((JSON.parse(json) as BackupDocument).roles.length);
+    expect(roundTrip.profiles).toHaveLength(2);
+    expect(roundTrip.payStubs[0]).toMatchObject({ netPayCents: 72000, photoDataUrl: photo });
+    expect(roundTrip.budgets[0]?.bills[0]?.amountCents).toBe(90000);
+    expect(roundTrip.goals[0]?.savedCents).toBe(2500);
+    expect(roundTrip.goalEntries).toHaveLength(1);
+    expect(await getAppearance(fixture.db)).toBe("dark");
+    const target = createMemoryWebDatabase();
+    expect((await importBackup(target, JSON.stringify(roundTrip))).ok).toBe(true);
+    expect(await readLastBackup(target)).toBe("2026-11-26");
+    expect((await listPayStubs(target, profileId))[0]?.photoDataUrl).toBe(photo);
+
+    // A device write failure after the DELETE statements must roll everything back.
+    fixture.sql.exec("CREATE TRIGGER fail_insert BEFORE INSERT ON shift BEGIN SELECT RAISE(ABORT, 'disk error'); END");
+    await expect(importBackup(fixture.db, json)).rejects.toThrow(/disk error/);
+    expect(await countAll(fixture.db)).toEqual({ profiles: 2, shifts: 3 });
+    expect((await listPayStubs(fixture.db, profileId))[0]?.photoDataUrl).toBe(photo);
+    for (const db of [target, fixture.db]) {
+      await removeStubPhoto(db, roundTrip.payStubs[0]!.id);
+      const updated = await exportBackup(db);
+      expect(updated).not.toContain(photo);
+      expect((await listPayStubs(db, profileId))[0]).toMatchObject({ netPayCents: 72000, photoDataUrl: null });
+    }
+    expect((await listPayStubs(source, profileId))[0]?.photoDataUrl).toBe(photo);
+  } finally {
+    fixture.sql.close();
+  }
+});
+
+test("rejects corrupt clocks, amounts and foreign links before replacing either ledger", async () => {
+  const { db, extraId, totals } = await seed();
+  const file = JSON.parse(await exportBackup(db)) as BackupDocument;
+  const clock = file.shifts.find((shift) => shift.hoursMode === "clock")!;
+  clock.startMinutes = 1200;
+  clock.endMinutes = 150;
+  const valid = JSON.stringify(file);
+  const fixture = sqliteFixture();
+  try {
+    expect((await importBackup(fixture.db, valid)).ok).toBe(true);
+    const mutations: Array<(backup: BackupDocument, shift: typeof clock) => void> = [
+      (_, s) => { s.startMinutes = -1; },
+      (_, s) => { s.endMinutes = 1590; },
+      (_, s) => { s.durationMinutes = 1; },
+      (_, s) => { s.takeHomeCents++; },
+      (_, s) => { s.grossTipsCents++; },
+      (_, s) => { s.wageEarningsCents++; },
+      (_, s) => { s.tipOutLines[0]!.amountCents++; },
+      (_, s) => { s.salesCents = Number.MAX_SAFE_INTEGER + 1; },
+      (b, s) => { s.roleId = b.roles.find((role) => role.profileId === extraId)!.id; },
+      (b, s) => { b.profiles.find((p) => p.id === extraId)!.lastRoleId = s.roleId; },
+      (b) => { b.kv.active_profile_id = "missing"; },
+      (b) => { Object.assign(b, { payStubs: {} }); },
+      (b) => { b.payStubs[0]!.periodEnd = "2020-01-01"; },
+      (b) => { b.payStubs[0]!.regularMinutes = -1; },
+      (b) => { b.payStubs[0]!.photoDataUrl = "https://example.org/untrusted.png"; },
+      (b) => { b.budgets[0]!.bills[0]!.dueDay = 32; },
+      (b) => { b.budgets[0]!.bills.push(b.budgets[0]!.bills[0]!); },
+      (b) => { Object.assign(b.budgets[0]!, { spends: null }); },
+      (b) => { b.budgets[0]!.taxBps = 10001; },
+      (b) => { b.budgets[0]!.cash[0]!.shiftId = b.shifts.find((item) => item.profileId === extraId)!.id; },
+      (b) => { b.kv.last_backup_on = "2026-02-29"; },
+      (b, s) => { b.shifts.find((other) => other.id !== s.id)!.tipOutLines[0]!.id = s.tipOutLines[0]!.id; },
+    ];
+    for (const mutate of mutations) {
+      const broken = JSON.parse(valid) as BackupDocument;
+      mutate(broken, broken.shifts.find((s) => s.id === clock.id)!);
+      for (const destination of [db, fixture.db]) {
+        expect((await importBackup(destination, JSON.stringify(broken))).ok).toBe(false);
+        const after = JSON.parse(await exportBackup(destination)) as BackupDocument;
+        expect(shiftTotals(after.shifts)).toEqual(totals);
+        expect(after.payStubs).toHaveLength(1);
+        expect(after.profiles).toHaveLength(2);
+      }
+    }
+  } finally {
+    fixture.sql.close();
+  }
 });

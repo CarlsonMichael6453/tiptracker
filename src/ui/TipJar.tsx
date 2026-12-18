@@ -147,7 +147,7 @@ export function TipJar() {
                   ? progress.met
                     ? "Goal reached"
                     : `${speakMoney(progress.remainingCents ?? 0)} to go`
-                  : "Set a weekly take-home goal"}
+                  : "Set a weekly earnings goal"}
               </Text>
               <Text style={{ color: palette.text, fontSize: 16, textAlign: "center" }}>{report.paceLine}</Text>
               {report.goalLine ? <Text style={{ color: palette.muted, fontSize: 15, textAlign: "center" }}>{report.goalLine}</Text> : null}
@@ -169,7 +169,7 @@ export function TipJar() {
                 fontSize: 20,
               }}
             />
-            <Text style={{ color: palette.faint, fontSize: 13 }}>Take-home for this week. Wages plus tips, minus tip-outs.</Text>
+            <Text style={{ color: palette.faint, fontSize: 13 }}>Before withholding. Wages plus tips, minus tip-outs.</Text>
             {goalError ? <Text style={{ color: palette.danger }}>{goalError}</Text> : null}
             <Pressable
               accessibilityRole="button"

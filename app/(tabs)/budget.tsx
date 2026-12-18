@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import type { BudgetLedger, CashChip } from "../../src/budget/types";
@@ -6,17 +6,19 @@ import {
   baselineIncome,
   billsDueInPeriod,
   budgetCsv,
+  cashOnHand,
   drawFromBuffer,
   envelopeRemaining,
   leftAfterBills,
   realAfterExpenses,
   safeToSpend,
   surplusAboveBaseline,
-  sweepToBuffer,
+  moveBuffer,
   taxJarCents,
   type BudgetBill,
 } from "../../src/calc/budget";
 import { addDays, todayCivil, WEEKDAY_SHORT, weekRange } from "../../src/calc/dates";
+import { parseMoney, parsePercent } from "../../src/calc/money";
 import { formatMoney, formatRate } from "../../src/calc/format";
 import { periodTotals } from "../../src/calc/period";
 import { canAdd, isPro } from "../../src/config/pro";
@@ -26,6 +28,8 @@ import { commitTourSafe } from "../../src/welcome/tourDemo";
 import { listGoals } from "../../src/repo/goals";
 import { newId } from "../../src/repo/ids";
 import { listShifts } from "../../src/repo/repository";
+import { tell } from "../../src/ui/dialogs";
+import { isWebDatabase } from "../../src/db/types";
 import { useApp } from "../../src/state/AppState";
 import { useTourDemo, useWorkingProfile } from "../../src/ui/TourDemo";
 import { Button, Card, Chips, Field, Muted, Screen, Segment, Title } from "../../src/ui/components";
@@ -34,6 +38,12 @@ import { useTheme } from "../../src/ui/theme";
 import { Text } from "../../src/ui/text";
 
 export default function BudgetScreen() {
+  // A profile switch must also discard drafts from the previous ledger.
+  const profile = useWorkingProfile();
+  return <ProfileBudget key={profile?.id} />;
+}
+
+function ProfileBudget() {
   const { db } = useApp();
   const activeProfile = useWorkingProfile();
   const demo = useTourDemo();
@@ -52,6 +62,9 @@ export default function BudgetScreen() {
   const [dueMonth, setDueMonth] = useState("");
   const [envName, setEnvName] = useState("");
   const [envAmount, setEnvAmount] = useState("");
+  const saving = useRef(false);
+  const [failed, setFailed] = useState(false);
+  const [envelopeId, setEnvelopeId] = useState("");
   const [spendAmount, setSpendAmount] = useState("");
   const [expenseAmount, setExpenseAmount] = useState("");
   const [cashAmount, setCashAmount] = useState("");
@@ -59,14 +72,20 @@ export default function BudgetScreen() {
 
   const load = useCallback(async () => {
     if (!db || !activeProfile) return;
-    const [budget, history, saved] = await Promise.all([
-      getBudget(db, activeProfile.id),
-      listShifts(db, activeProfile.id),
-      listGoals(db, activeProfile.id),
-    ]);
-    setLedger(budget);
-    setShifts(history);
-    setGoals(saved);
+    try {
+      if (isWebDatabase(db)) await db.refresh?.();
+      const [budget, history, saved] = await Promise.all([
+        getBudget(db, activeProfile.id),
+        listShifts(db, activeProfile.id),
+        listGoals(db, activeProfile.id),
+      ]);
+      setLedger(budget);
+      setShifts(history);
+      setGoals(saved);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
   }, [db, activeProfile]);
 
   useFocusEffect(
@@ -78,6 +97,13 @@ export default function BudgetScreen() {
   const ledger = demo.active && demo.budget ? demo.budget : storedLedger;
   const shifts = demo.active ? demo.shifts : storedShifts;
   const goals = demo.active ? [] : storedGoals;
+  if (failed && !demo.active) return (
+    <Screen tipJar>
+      <Title>Budget</Title>
+      <Muted>Could not open your saved budget. Your records are unchanged.</Muted>
+      <Button label="Retry" onPress={() => void load()} />
+    </Screen>
+  );
   if (!activeProfile || !ledger)
     return (
       <Screen tipJar>
@@ -95,7 +121,7 @@ export default function BudgetScreen() {
   const week = periodTotals(weekShifts);
   const recentWeeks = weekTotals(shifts, activeProfile.weekStartsOn).slice(0, 12);
   const baseline = baselineIncome(ledger.baselineMode, ledger.floorCents, recentWeeks);
-  const income = week.takeHomeCents > 0 ? week.takeHomeCents : baseline;
+  const income = weekShifts.length ? week.takeHomeCents : baseline;
   const due = billsDueInPeriod(ledger.bills, period.start, period.end);
   const billCents = due.reduce((sum, bill) => sum + bill.amountCents, 0);
   const tax = taxJarCents(income, ledger.taxBps);
@@ -105,12 +131,15 @@ export default function BudgetScreen() {
     return sum + envelopeRemaining(envelope.weeklyCents, spent);
   }, 0);
   const goalSetAside = goals.filter((goal) => goal.status === "active").reduce((sum, goal) => sum + goal.weeklySetAsideCents, 0);
+  const transfer = ledger.bufferTransfer?.weekStart === period.start ? ledger.bufferTransfer.cents : 0;
   const safe = safeToSpend({
     incomeCents: income,
     billsCents: billCents,
     taxCents: tax,
     goalSetAsideCents: goalSetAside,
     envelopeRemainingCents: envelopeLeft,
+    spentCents: weekSpends.reduce((sum, spend) => sum + spend.cents, 0),
+    bufferTransferCents: transfer,
   });
   const left = leftAfterBills(income, billCents);
   const workExpenses = weekSpends.filter((spend) => spend.work).reduce((sum, spend) => sum + spend.cents, 0);
@@ -119,15 +148,29 @@ export default function BudgetScreen() {
   const held = cash.filter((chip) => !chip.deposited).reduce((sum, chip) => sum + chip.cents, 0);
   const surplus = surplusAboveBaseline(week.takeHomeCents, baseline);
 
-  async function persist(next: BudgetLedger) {
-    if (!db) return;
-    await commitTourSafe(demo.active, next, async () => {
-      setLedger(next);
-      await saveBudget(db, next);
-    });
+  const sweep = Math.max(0, Math.min(surplus, safe.leftCents));
+  const draw = drawFromBuffer(week.takeHomeCents, baseline, ledger.bufferCents).drawnCents;
+  const selectedEnvelope = ledger.envelopes.find((item) => item.id === envelopeId);
+
+  async function persist(next: BudgetLedger): Promise<boolean> {
+    if (!db || !ledger || saving.current) return false;
+    saving.current = true;
+    try {
+      return await commitTourSafe(demo.active, next, async () => {
+        await saveBudget(db, next, ledger);
+        setLedger(next);
+        setCsv(null);
+      });
+    } catch {
+      await load();
+      await tell("Budget change wasn’t saved", "Check the latest budget and available storage, then try again. Another tab may have changed these records.");
+      return false;
+    } finally {
+      saving.current = false;
+    }
   }
 
-  function addBill(sinking: boolean) {
+  async function addBill(sinking: boolean) {
     if (!ledger) return;
     const cents = dollarsToCents(billAmount);
     if (!billName.trim() || cents <= 0) return;
@@ -136,10 +179,10 @@ export default function BudgetScreen() {
       return;
     }
     const frequency = sinking ? "yearly" : billFrequency;
-    const monthDay = Math.round(Number(dueDay));
-    if (frequency !== "weekly" && (!Number.isInteger(monthDay) || monthDay < 1 || monthDay > 31)) return;
-    const month = Math.round(Number(dueMonth));
-    if (frequency === "yearly" && (!Number.isInteger(month) || month < 1 || month > 12)) return;
+    const monthDay = /^\d{1,2}$/.test(dueDay.trim()) ? Number(dueDay) : NaN;
+    if (frequency !== "weekly" && (!Number.isInteger(monthDay) || monthDay < 1 || monthDay > 31)) return tell("Enter a day from 1 to 31.");
+    const month = /^\d{1,2}$/.test(dueMonth.trim()) ? Number(dueMonth) : NaN;
+    if (frequency === "yearly" && (!Number.isInteger(month) || month < 1 || month > 12)) return tell("Enter a month from 1 to 12.");
     const bill: BudgetBill = {
       id: newId(),
       name: billName.trim(),
@@ -149,7 +192,7 @@ export default function BudgetScreen() {
       dueMonth: frequency === "yearly" ? month : null,
       sinking,
     };
-    void persist({ ...ledger, bills: [...ledger.bills, bill] });
+    if (!await persist({ ...ledger, bills: [...ledger.bills, bill] })) return;
     setBillName("");
     setBillAmount("");
   }
@@ -175,13 +218,14 @@ export default function BudgetScreen() {
         </View>
         {ledger.baselineMode === "floor" ? (
           <SavedNumberField
+            key={ledger.profileId}
             label="Weekly floor"
             saved={ledger.floorCents > 0 ? String(ledger.floorCents / 100) : ""}
-            onChangeText={(text) => void persist({ ...ledger, floorCents: dollarsToCents(text) })}
+            onSave={(floorCents) => persist({ ...ledger, floorCents })}
           />
         ) : null}
         <Muted>
-          This week’s take-home is {formatMoney(week.takeHomeCents)}. Surplus above the baseline is {formatMoney(surplus)}. The extra can go to the buffer or a goal.
+          This week’s earnings before withholding are {formatMoney(week.takeHomeCents)}. Surplus above the baseline is {formatMoney(surplus)}. The extra can go to the buffer or a goal.
         </Muted>
       </Card>
 
@@ -189,12 +233,12 @@ export default function BudgetScreen() {
         <Text style={{ color: palette.muted, fontWeight: "700" }}>Left after this week’s bills</Text>
         <Text style={{ color: left >= 0 ? palette.text : palette.danger, fontSize: 28, fontWeight: "800" }}>{formatMoney(left)}</Text>
         <Muted>
-          {formatMoney(income)} income minus {formatMoney(billCents)} due {period.start.slice(5)}–{period.end.slice(5)}.
+          {weekShifts.length ? "Before withholding" : "Estimate using your baseline until you log a shift"} · {formatMoney(income)} minus {formatMoney(billCents)} due {period.start.slice(5)}–{period.end.slice(5)}.
         </Muted>
         {pro ? (
           <View style={{ gap: 8 }}>
             <ProBadge label="Pro · Safe to spend this week" />
-            <Muted>Safe to spend takes this week’s bills, tax jar, goal set-asides, and envelopes out of your income.</Muted>
+            <Muted>This estimate subtracts bills, your tax jar, goals, purchases and remaining envelope money. Check your actual deposit before spending.</Muted>
             <Text style={{ color: safe.leftCents >= 0 ? palette.text : palette.danger, fontSize: 28, fontWeight: "800" }}>{formatMoney(safe.leftCents)}</Text>
             <Button label={breakdown ? "Hide breakdown" : "Why this number"} kind="secondary" onPress={() => setBreakdown((value) => !value)} />
             {breakdown ? (
@@ -203,6 +247,8 @@ export default function BudgetScreen() {
                 <Line label="Bills due" cents={-safe.billsCents} />
                 <Line label="Tax jar" cents={-safe.taxCents} />
                 <Line label="Goal set-asides" cents={-safe.goalsCents} />
+                <Line label="Spent this week including work expenses" cents={-safe.spentCents} />
+                {transfer ? <Line label={transfer > 0 ? "Moved to buffer" : "Drawn from buffer"} cents={-transfer} /> : null}
                 <Line label="Envelopes still to keep" cents={-safe.envelopesCents} />
               </View>
             ) : null}
@@ -231,7 +277,7 @@ export default function BudgetScreen() {
           );
         })}
         <Field label="Bill name" value={billName} onChangeText={setBillName} keyboard="default" />
-        <Field label="Amount" value={billAmount} onChangeText={setBillAmount} />
+        <Field label="Amount" hint={moneyHint(billAmount)} value={billAmount} onChangeText={setBillAmount} />
         <Segment
           value={billFrequency}
           options={[
@@ -247,32 +293,32 @@ export default function BudgetScreen() {
           <Field label="Day of the month" value={dueDay} onChangeText={setDueDay} />
         )}
         {billFrequency === "yearly" ? <Field label="Month (1–12)" value={dueMonth} onChangeText={setDueMonth} /> : null}
-        <Button label={canAdd("bills", ledger.bills.length, pro) ? "Add monthly bill" : "Bill limit on the free plan"} onPress={() => addBill(false)} />
-        {pro ? <Button label="Add as a sinking fund" kind="secondary" onPress={() => addBill(true)} /> : null}
+        <Button label={canAdd("bills", ledger.bills.length, pro) ? "Add " + billFrequency + " bill" : "Bill limit on the free plan"} onPress={() => addBill(false)} />
+        {pro && billFrequency === "yearly" ? <Button label="Add as a sinking fund" kind="secondary" onPress={() => addBill(true)} /> : null}
       </Card>
 
       <Card>
         <Text style={{ color: palette.text, fontSize: 18, fontWeight: "800" }}>Cash wallet</Text>
-        <Muted>Cash tips land here until you mark them deposited. Still in your pocket: {formatMoney(held)}.</Muted>
+        <Muted>Split shifts include shared tips and subtract cash tip-outs. Cash on hand after deposits and shortfalls · {formatMoney(held)}.</Muted>
         {cash.filter((chip) => !chip.deposited).map((chip) => (
           <Pressable
             key={chip.id}
             accessibilityRole="button"
-            accessibilityLabel={`Mark ${formatMoney(chip.cents)} deposited`}
+            accessibilityLabel={chip.cents < 0 ? "Mark shortfall covered" : `Mark ${formatMoney(chip.cents)} deposited`}
             onPress={() => void persist(markDeposited(ledger, chip))}
             style={{ minHeight: 44, justifyContent: "center" }}
           >
-            <Text style={{ color: palette.text }}>{formatMoney(chip.cents)} · {chip.date} · tap when deposited</Text>
+            <Text style={{ color: palette.text }}>{formatMoney(chip.cents)} · {chip.date} · {chip.cents < 0 ? "tap when covered" : "tap when deposited"}</Text>
           </Pressable>
         ))}
-        <Field label="Cash to add" value={cashAmount} onChangeText={setCashAmount} />
+        <Field label="Cash to add" hint={moneyHint(cashAmount)} value={cashAmount} onChangeText={setCashAmount} />
         <Button
           label="Add cash still in my pocket"
           kind="secondary"
-          onPress={() => {
+          onPress={async () => {
             const cents = dollarsToCents(cashAmount);
             if (cents <= 0) return;
-            void persist({ ...ledger, cash: [...ledger.cash, { id: newId(), shiftId: null, cents, deposited: false, date: today }] });
+            if (!await persist({ ...ledger, cash: [...ledger.cash, { id: newId(), shiftId: null, cents, deposited: false, date: today }] })) return;
             setCashAmount("");
           }}
         />
@@ -282,15 +328,17 @@ export default function BudgetScreen() {
         <Text style={{ color: palette.text, fontSize: 18, fontWeight: "800" }}>Tax jar</Text>
         <Muted>Set aside {ledger.taxBps / 100}% of this week: {formatMoney(tax)}. Not tax advice. A jar is a reminder, not a filing.</Muted>
         <SavedNumberField
+          key={ledger.profileId}
           label="Percent of the week"
           saved={ledger.taxBps > 0 ? String(ledger.taxBps / 100) : ""}
-          onChangeText={(text) => void persist({ ...ledger, taxBps: percentToBps(text) })}
+          percent
+          onSave={(taxBps) => persist({ ...ledger, taxBps })}
         />
       </Card>
 
       <Card>
         <Text style={{ color: palette.text, fontSize: 18, fontWeight: "800" }}>Envelopes</Text>
-        <Muted>A weekly amount, then what you already spent. Free keeps 6.</Muted>
+        <Muted>Set a weekly amount, then choose where each purchase belongs.</Muted>
         {ledger.envelopes.map((envelope) => {
           const spent = weekSpends.filter((spend) => spend.envelopeId === envelope.id).reduce((sum, spend) => sum + spend.cents, 0);
           return (
@@ -300,34 +348,43 @@ export default function BudgetScreen() {
           );
         })}
         <Field label="Envelope" value={envName} onChangeText={setEnvName} keyboard="default" />
-        <Field label="Weekly amount" value={envAmount} onChangeText={setEnvAmount} />
+        <Field label="Weekly amount" hint={moneyHint(envAmount)} value={envAmount} onChangeText={setEnvAmount} />
         <Button
           label={canAdd("envelopes", ledger.envelopes.length, pro) ? "Add envelope" : "Envelope limit on the free plan"}
-          onPress={() => {
+          onPress={async () => {
             if (!canAdd("envelopes", ledger.envelopes.length, pro)) {
               router.push("/pro");
               return;
             }
-            if (!envName.trim()) return;
-            void persist({
+            if (!envName.trim() || dollarsToCents(envAmount) <= 0) return;
+            if (!await persist({
               ...ledger,
               envelopes: [...ledger.envelopes, { id: newId(), name: envName.trim(), weeklyCents: dollarsToCents(envAmount) }],
-            });
+            })) return;
             setEnvName("");
             setEnvAmount("");
           }}
         />
-        <Field label="Spend this week" value={spendAmount} onChangeText={setSpendAmount} />
+        {ledger.envelopes.length ? (
+          <>
+            <Muted>Charge this purchase to</Muted>
+            <Chips value={selectedEnvelope?.id ?? ""} onChange={setEnvelopeId} options={[
+              { value: "", label: "Outside envelopes" },
+              ...ledger.envelopes.map((item) => ({ value: item.id, label: item.name })),
+            ]} />
+          </>
+        ) : null}
+        <Field label="Spend this week" hint={moneyHint(spendAmount)} value={spendAmount} onChangeText={setSpendAmount} />
         <Button
           label="Log a spend"
           kind="secondary"
-          onPress={() => {
+          onPress={async () => {
             const cents = dollarsToCents(spendAmount);
             if (cents <= 0) return;
-            void persist({
+            if (!await persist({
               ...ledger,
-              spends: [...ledger.spends, { id: newId(), envelopeId: ledger.envelopes[0]?.id ?? null, name: "Spend", cents, date: today, work: false, category: "general" }],
-            });
+              spends: [...ledger.spends, { id: newId(), envelopeId: selectedEnvelope?.id ?? null, name: selectedEnvelope?.name ?? "Spend", cents, date: today, work: false, category: "general" }],
+            })) return;
             setSpendAmount("");
           }}
         />
@@ -338,9 +395,18 @@ export default function BudgetScreen() {
           <Card>
             <ProBadge label="Pro · Slow-week buffer" />
             <Text style={{ color: palette.text, fontSize: 22, fontWeight: "800" }}>{formatMoney(ledger.bufferCents)}</Text>
-            <Muted>A good week sweeps the surplus above your baseline. A short week can draw it back.</Muted>
-            <Button label="Sweep this week’s surplus" onPress={() => void persist({ ...ledger, bufferCents: sweepToBuffer(week.takeHomeCents, baseline, ledger.bufferCents).bufferCents })} />
-            <Button label="Draw if this week is short" kind="secondary" onPress={() => void persist({ ...ledger, bufferCents: drawFromBuffer(week.takeHomeCents, baseline, ledger.bufferCents).bufferCents })} />
+            <Muted>This records a set-aside in your budget. No money moves between bank accounts.</Muted>
+            {transfer ? (
+              <>
+                <Muted>{formatMoney(Math.abs(transfer))} {transfer > 0 ? "saved" : "drawn"} this week.</Muted>
+                <Button label="Undo this week’s transfer" kind="secondary" onPress={() => void persist(moveBuffer(ledger, period.start, 0))} />
+              </>
+            ) : weekShifts.length ? (
+              <>
+                <Button label={"Set aside " + formatMoney(sweep) + " from this week’s surplus"} disabled={!sweep} onPress={() => void persist(moveBuffer(ledger, period.start, sweep))} />
+                <Button label={"Draw " + formatMoney(draw) + " toward the baseline"} disabled={!draw} kind="secondary" onPress={() => void persist(moveBuffer(ledger, period.start, -draw))} />
+              </>
+            ) : <Muted>Log a shift to calculate this week’s surplus or shortfall.</Muted>}
           </Card>
           <Card>
             <ProBadge label="Pro · Cash-flow calendar" />
@@ -368,19 +434,19 @@ export default function BudgetScreen() {
           <Card>
             <ProBadge label="Pro · Work expenses" />
             <Muted>
-              Gas, meals, uniforms, and mileage come out of real take-home. After {formatMoney(workExpenses)}: {formatMoney(real)}
+              Earnings before withholding after {formatMoney(workExpenses)} in work expenses · {formatMoney(real)}
               {week.minutes > 0 ? ` · ${formatRate(Math.round((real * 60) / week.minutes))}` : ""}.
             </Muted>
-            <Field label="Work expense" value={expenseAmount} onChangeText={setExpenseAmount} />
+            <Field label="Work expense" hint={moneyHint(expenseAmount)} value={expenseAmount} onChangeText={setExpenseAmount} />
             <Button
               label="Subtract from this week"
-              onPress={() => {
+              onPress={async () => {
                 const cents = dollarsToCents(expenseAmount);
                 if (cents <= 0) return;
-                void persist({
+                if (!await persist({
                   ...ledger,
                   spends: [...ledger.spends, { id: newId(), envelopeId: null, name: "Work expense", cents, date: today, work: true, category: "work" }],
-                });
+                })) return;
                 setExpenseAmount("");
               }}
             />
@@ -436,14 +502,6 @@ function weekTotals(shifts: ShiftRecord[], weekStartsOn: number): number[] {
     .map(([, week]) => periodTotals(week).takeHomeCents);
 }
 
-function cashOnHand(ledger: BudgetLedger, shifts: ShiftRecord[]): CashChip[] {
-  const known = new Set(ledger.cash.map((chip) => chip.shiftId).filter((value): value is string => Boolean(value)));
-  const fromShifts: CashChip[] = shifts
-    .filter((shift) => (shift.cashTipsCents ?? 0) > 0 && !known.has(shift.id))
-    .map((shift) => ({ id: `shift-${shift.id}`, shiftId: shift.id, cents: shift.cashTipsCents ?? 0, deposited: false, date: shift.shiftDate }));
-  return [...ledger.cash, ...fromShifts];
-}
-
 function markDeposited(ledger: BudgetLedger, chip: CashChip): BudgetLedger {
   if (ledger.cash.some((item) => item.id === chip.id)) {
     return { ...ledger, cash: ledger.cash.map((item) => (item.id === chip.id ? { ...item, deposited: true } : item)) };
@@ -457,42 +515,42 @@ function describeDue(bill: BudgetBill): string {
   return `monthly day ${bill.dueDay}`;
 }
 
+function moneyHint(text: string): string | undefined {
+  const parsed = parseMoney(text);
+  if (parsed.status === "blank" || parsed.status === "ok") return undefined;
+  return "Enter a positive amount like 12.50 or 12,50.";
+}
+
 function dollarsToCents(text: string): number {
-  const amount = Number(text.replace(/[^0-9.]/g, ""));
-  if (!Number.isFinite(amount)) return 0;
-  return Math.round(amount * 100);
+  const parsed = parseMoney(text);
+  return parsed.status === "ok" ? parsed.cents : 0;
 }
 
-/** "7.5" or "7.5%" is 750 basis points. Capped at 100%. */
-function percentToBps(text: string): number {
-  const amount = Number(text.replace(/[^0-9.]/g, ""));
-  if (!Number.isFinite(amount) || amount < 0) return 0;
-  return Math.min(10000, Math.round(amount * 100));
-}
-
-/** The number a box holds, ignoring a trailing "." or a "$" or "%". */
-function numberIn(text: string): number {
-  return Number(text.replace(/[^0-9.]/g, "") || "0");
-}
-
-/**
- * A number box for a setting that saves as you type. It keeps exactly what was typed,
- * so "7." can become "7.5". Before, the box showed the saved number back, the "." vanished,
- * and typing 7.5 saved 75. It only takes the saved value when that is a different number.
- */
-function SavedNumberField({ label, saved, onChangeText }: { label: string; saved: string; onChangeText: (text: string) => void }) {
+/** A partial decimal or invalid suffix must never change a stored planning number. */
+function SavedNumberField({ label, saved, percent, onSave }: {
+  label: string;
+  saved: string;
+  percent?: boolean;
+  onSave: (value: number) => Promise<boolean>;
+}) {
   const [text, setText] = useState(saved);
-  useEffect(() => {
-    setText((current) => (numberIn(current) === numberIn(saved) ? current : saved));
-  }, [saved]);
+  useEffect(() => { setText(saved); }, [saved]);
+  const parsed = percent ? parsePercent(text) : parseMoney(text);
+  const value = parsed.status === "blank" ? 0 : parsed.status !== "ok" ? null
+    : "basisPoints" in parsed ? parsed.basisPoints <= 10000 ? parsed.basisPoints : null : parsed.cents;
+  const hint = value != null ? undefined : percent ? "Enter a percentage from 0 to 100." : "Enter an amount like 12.50 or 12,50.";
   return (
-    <Field
-      label={label}
-      value={text}
-      onChangeText={(next) => {
-        setText(next);
-        onChangeText(next);
-      }}
-    />
+    <>
+      <Field label={label} value={text} hint={hint} onChangeText={setText} />
+      {text !== saved ? (
+        <Button
+          label={percent ? "Save percentage" : "Save weekly floor"}
+          disabled={value == null}
+          onPress={async () => {
+            if (value != null && await onSave(value)) setText(value ? String(value / 100) : "");
+          }}
+        />
+      ) : null}
+    </>
   );
 }

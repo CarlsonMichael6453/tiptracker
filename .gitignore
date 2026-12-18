@@ -19,3 +19,6 @@ expo-env.d.ts
 # Browser test output (e2e/) and the site folder it serves
 e2e/output/
 site/
+
+# Generated local web OCR runtime
+public/stub-reader/

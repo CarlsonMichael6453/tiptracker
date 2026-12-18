@@ -1,6 +1,28 @@
 import { compareStubToShifts, parsePayStub, payPeriodContaining, taxTotalCents, SAMPLE_KROWD_STUB, type StubDraft } from "../src/calc/payStub";
 
+import { isStubPhoto } from "../src/scan/photo";
+
+test("only retain images that can travel through a backup", () => {
+  for (const type of ["jpeg", "jpg", "heic", "png", "webp"]) {
+    expect(isStubPhoto("data:image/" + type + ";base64,iVBORw0KGgo=")).toBe(true);
+  }
+  for (const value of [null, "", "data:;base64,QUJD", "data:image/svg+xml;base64,QUJD",
+    "data:image/png;base64,", "data:image/jpeg;base64,A===", "data:image/png;base64,ZZ", "https://example.org/stub.jpg"]) {
+    expect(isStubPhoto(value)).toBe(false);
+  }
+});
+
 describe("pay stub parsing", () => {
+  test("reads complete amounts and never silently truncates a four-digit or malformed value", () => {
+    expect(parsePayStub("Net Pay $1234.56").netPayCents).toBe(123456);
+    expect(parsePayStub("Gross Pay 1,234.56").grossPayCents).toBe(123456);
+    expect(parsePayStub("Cash Tips 12,50").cashTipsCents).toBe(1250);
+    expect(parsePayStub("Regular 31,50 16,50 519,75")).toMatchObject({ regularHours: 31.5, hourlyRateCents: 1650 });
+    for (const text of ["1$2.50", "1,2,3.45", "-99.99", "9999999999999999999.99"]) {
+      expect(parsePayStub("Net pay " + text).netPayCents).toBeNull();
+    }
+  });
+
   test("reads a synthetic KrowD stub, including Oregon transit tax", () => {
     const draft = parsePayStub(SAMPLE_KROWD_STUB);
     expect(draft.periodStart).toBe("2026-11-09");

@@ -1,3 +1,4 @@
+import { getBudget, saveBudget } from "../src/repo/budget";
 import { computeShift } from "../src/calc/shift";
 import { openStoredWebDatabase, type LedgerStore } from "../src/db/webStore";
 import type { ShiftWrite } from "../src/repo/repository";
@@ -104,4 +105,29 @@ describe("two open copies of the web app", () => {
     await expect(web.updateShift(stale, id, shiftOn(profileId, serverId, "2026-12-04", 20000))).rejects.toThrow(/gone/);
     expect(await web.countShifts(await openStoredWebDatabase(store), profileId)).toBe(0);
   });
+});
+
+test("a failed read never replaces a damaged ledger with an empty one", async () => {
+  const store = sharedStore();
+  const db = await openStoredWebDatabase(store);
+  await store.transact(() => "{broken");
+  await expect(openStoredWebDatabase(store)).rejects.toThrow(/could not be read/);
+  await expect(db.update((draft) => { draft.kv.appearance = "dark"; })).rejects.toThrow(/could not be read/);
+  expect(store.doc()).toBe("{broken");
+});
+
+test("an older budget draft cannot erase a bill saved in another tab", async () => {
+  const { first, second, profileId, store } = await twoTabs();
+  const initial = await getBudget(first, profileId);
+  const stale = await getBudget(second, profileId);
+  await saveBudget(first, { ...initial, bills: [
+    { id: "rent", name: "Rent", amountCents: 95000, frequency: "monthly", dueDay: 1, dueMonth: null, sinking: false },
+  ] }, initial);
+  const before = store.doc();
+  await expect(saveBudget(second, { ...stale, floorCents: 17000 }, stale)).rejects.toThrow(/another tab/);
+  expect(store.doc()).toBe(before);
+  await second.refresh?.();
+  const latest = await getBudget(second, profileId);
+  await saveBudget(second, { ...latest, floorCents: 17000 }, latest);
+  expect(await getBudget(second, profileId)).toMatchObject({ floorCents: 17000, bills: [{ id: "rent" }] });
 });

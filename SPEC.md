@@ -1,5 +1,8 @@
 # Apron Pocket — Product Spec (v1)
 
+> **Free release update.** The current build uses “earnings before withholding” for the amount historically called take-home in this document. It keeps the existing database and CSV field names. Planning features are included with no checkout or caps. Proposed prices and future limits below are planning references. See [release checks](RELEASE.md).
+
+
 **Status:** Approved 17 November 2026. The owner’s answers are written into this document. Build v1 from this file.
 **Date:** 17 November 2026
 **Reader:** the owner, a restaurant server. The examples are meant to be checked against a night he actually worked.
@@ -217,9 +220,9 @@ A small jar in the top-right of the main tabs. It fills toward the weekly take-h
 
 ### 5.2.3 Pay stubs
 
-He can take a photo, choose a photo, or import a PDF. On the web build, a photo is read in the browser and a PDF’s text is read in the browser. Neither file is uploaded. A later iOS or Android build can swap that reader for on-device Vision or ML Kit without changing the review screen.
+Pay stubs can be entered by hand on all platforms. The web version also reads photos and text PDFs on-device. The browser loads its reader files from this site. For a PDF with no text, the reviewer can choose a photo or enter the values manually. Native versions expose only manual entry until a local reader is available.
 
-The first parser is tuned for a restaurant chain’s PeopleSoft pay stub (the layout of the built-in sample), and a plainly labeled stub still works. The review screen is always shown. Weak reads are highlighted. Nothing is saved until he confirms.
+The first parser is tuned for a restaurant chain’s PeopleSoft pay stub (the layout of the test fixture), and a plainly labeled stub still works. The review screen is always shown. Weak reads are highlighted. Nothing is saved until he confirms.
 
 Fields: pay period start and end, pay date, regular hours, overtime hours, hourly rate, gross wages, declared cash tips, charged or card tips, gross pay, each tax line (federal income, Social Security, Medicare, state, local, and a transit tax such as Oregon’s statewide transit tax), other deductions, and net pay.
 
@@ -227,7 +230,7 @@ The result lists tax dollars, each tax line, tax as a percent of gross, other de
 
 Hours, rate times hours versus gross wages (overtime at time and a half), card tips, and declared cash tips are compared. A gap past a quarter hour or $5 is spelled out, for example “Stub shows 31.5 hrs; you logged 34.0: 2.5 hrs may be missing (about $41.25)” or “Card tips on stub are $42 lower than logged.” Net is after taxes and deductions. Cash tips he already kept are not in the deposit. The screen says this is a personal record, not tax or legal advice, and to ask a manager or payroll if something looks off.
 
-Saved stubs stay on the profile, with an optional photo. There is a list, a delete for one stub, and delete-all removes them.
+Saved stubs stay on the profile. Keeping a photo is opt-in. The photo stays hidden until requested and can be removed without deleting the numbers. Full JSON backups include retained photos. There is a list, a delete for one stub, and delete-all removes them.
 - Below the weekly jar, the sheet lists savings goals. Short-term bars, then long-term bars. That part is section 5.2.2.
 
 ### 5.2.2 Savings goals
@@ -245,6 +248,10 @@ If there is a target date and the goal is not reached: “About $95/week to hit 
 The same bars appear on a Goals card on Summary. Reaching the target says “You reached …”, once until the balance drops below the target and reaches it again. Less motion keeps that as plain text. He can mark a goal complete, archive it, or delete it after a confirm. Complete and archived goals are not asked for a weekly set-aside. Delete-all removes every goal and its history with the shifts.
 
 ### 5.3 Log shift / Edit shift
+
+Repeat shift setup uses the current saved defaults for the last role and the normal new-shift date rule. It starts with blank hours, tips, tip shares, sales and notes. A missing role falls back to normal role selection. No new record is written until Save.
+
+Cash amounts accept a decimal point or a decimal comma and valid thousands grouping. Reject malformed values, ambiguous punctuation and unsafe integers. Recalculate the stored shift totals and check role ownership and overnight clock duration before accepting a restore.
 
 One scroll. The live strip and Save stay pinned.
 
@@ -439,19 +446,19 @@ A tab for irregular tipped weeks. The ledger stays on the device, one JSON row p
 **Free**
 
 - Baseline. Slow-week average (25th percentile of recent weeks’ take-home) or a floor he types. One sentence says which one is in use. Surplus above the baseline is called out for the buffer or a goal.
-- Bills. Name, amount, and weekly, monthly, or yearly due day. The list marks bills due in the current pay period. Free holds 8.
-- Cash wallet. Cash tips from shifts land here until he marks them deposited. He can add cash by hand.
+- Bills. Name, amount, and weekly, monthly, or yearly due day. The list marks bills due in the current pay period.
+- Cash wallet. Use split-tip shifts to show cash, shared tips and cash-paid tip-outs. A shortfall is marked covered. A positive balance can be marked deposited. Manual cash entries are also available.
 - Tax jar. A percent of the week, same idea as a goal set-aside. The card says it is not tax advice.
-- Envelopes. A weekly amount and logged spending. Free holds 6.
+- Envelopes. Pick a specific envelope or log an outside purchase. Only the remaining unused amount stays reserved.
 - One number: left after this week’s bills.
 
 **Pro**
 
-$2/month, $20/year, or an optional one-time $40 for lifetime (`PRO_PRICES` in `src/config/pro.ts`). There is no checkout yet, so `PRO_OPEN` keeps every Pro tool open to everyone, and the Pro screen shows the prices with no buy button and says checkout isn’t open. With `PRO_OPEN` off, the plan screen offers a 7-day trial on monthly and yearly and a one-time lifetime purchase, and its button says purchases aren’t turned on. There is no purchase code.
+`PRO_OPEN` keeps every planning tool available. `PRO_PRICES` is retained for planning only. The free screen shows the included tools and no purchase actions or price promises.
 
-- Safe to spend this week: income (this week’s take-home, or the baseline when the week is empty) minus bills due, the tax jar, goal set-asides, and what the envelopes still need. “Why this number” shows each line.
+- Safe to spend uses this week’s recorded earnings, even when zero or negative. Use a labeled baseline forecast only for an empty week. Subtract bills due, tax jar, goal set-asides, purchases, remaining envelope reserves and any amount moved into the buffer. A draw adds to available funds. Show the breakdown.
 - Cash-flow calendar for the next four weeks, with a short week marked when bills exceed the baseline. A reminder toggle marks the day before a bill. It does not send a notification.
-- Slow-week buffer. Sweep surplus above the baseline. Draw it when the week is short.
+- Slow-week buffer. Record one transfer per week. Undo reverses that amount. Avoid reserving money already assigned to other items.
 - Sinking funds for a yearly bill, shown as a weekly set-aside.
 - Work expenses (gas, meals, uniforms, mileage) come out of real take-home and the hourly rate.
 - No cap on bills, envelopes, or savings goals. Free still caps goals at 2 when Pro is off.

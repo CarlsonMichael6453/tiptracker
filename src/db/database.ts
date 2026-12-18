@@ -83,7 +83,12 @@ CREATE TABLE IF NOT EXISTS budget_ledger (
 let opening: Promise<AppDatabase> | null = null;
 
 export function openDatabase(): Promise<AppDatabase> {
-  if (!opening) opening = openAndMigrate();
+  if (!opening) {
+    opening = openAndMigrate().catch((error) => {
+      opening = null;
+      throw error;
+    });
+  }
   return opening;
 }
 

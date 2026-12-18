@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Pressable, useWindowDimensions, View, type ViewStyle } from "react-native";
+import { Platform, Pressable, useWindowDimensions, View, type ViewStyle } from "react-native";
 import {
   APPEARANCE_TOUR_PAIRS,
   appearanceTourIndex,
@@ -8,13 +8,21 @@ import {
   clampTourRect,
   REPLAY_TOUR_LABEL,
 } from "../welcome/appearanceTour";
-import { TOUR_STEPS, stepAfter, tourControls, type TourAction } from "../welcome/tour";
+import { TOUR_STEPS as allSteps, stepAfter, tourControls, type TourAction } from "../welcome/tour";
 import { useApp } from "../state/AppState";
 import { colorChoice, fontChoice } from "./colorThemes";
 import { StubScanDemo } from "./StubScanDemo";
 import { Text } from "./text";
 import { useSetTourAppearance, useTheme } from "./theme";
 import { useBackgroundMotion } from "./useBackgroundMotion";
+
+const TOUR_STEPS = Platform.OS === "web" ? allSteps : allSteps
+  .filter((step) => step.id !== "stub-demo")
+  .map((step) => step.id === "camera" ? {
+    ...step,
+    title: "Pay stubs",
+    body: "Use the receipt at the top left to enter a pay stub and compare it with your shifts.",
+  } : step);
 
 export type TourRect = { x: number; y: number; width: number; height: number };
 

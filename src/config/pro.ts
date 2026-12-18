@@ -1,15 +1,11 @@
 import { addDays, MONTH_SHORT } from "../calc/dates";
 
-/**
- * There is no checkout yet, so every Pro tool is open to everyone, and the Pro screen shows
- * the prices with no buy button. Turn this off only once purchase code exists: Stripe or
- * Lemon Squeezy on the web, RevenueCat / StoreKit / Play Billing in the phone apps. Off, the
- * plan screen offers the trial and the purchase.
- */
+/** This build has no checkout. Keep it open until real receipts, restoration
+ * and existing-record access have been tested. Pricing below is for planning. */
 export const PRO_OPEN = true;
 
 /** The Pro screen while PRO_OPEN is on. */
-export const PRO_OPEN_NOTE = "Checkout isn’t open yet, so every Pro tool is free to use until it is.";
+export const PRO_OPEN_NOTE = "Every Pro tool is free in this version. There is no trial or automatic charge.";
 
 /** The only place plan prices are written. Screens read these strings. Lifetime is an optional one-time payment. */
 export const PRO_PRICES = {
@@ -63,7 +59,7 @@ export const FREE_FEATURES = [
   "Wages, tips, and tip-outs",
   "Tip jar and progress styles",
   "Pace line",
-  "Pay stub scanner",
+  "Pay stubs and shift comparisons",
   "2 savings goals",
   "Baseline budget",
   "Up to 8 bills",
@@ -79,7 +75,7 @@ export const PRO_FEATURES: { name: string; detail: string }[] = [
   { name: "Cash-flow calendar", detail: "Bills against payday, with a warning when a week may not clear." },
   { name: "Slow-week buffer", detail: "Extra from a good week is kept for a short one." },
   { name: "Sinking funds", detail: "A yearly bill is split into a weekly set-aside." },
-  { name: "Work expenses", detail: "Gas, meals, and uniforms come out of real take-home and the hourly rate." },
+  { name: "Work expenses", detail: "See earnings after work expenses and before withholding." },
   { name: "No caps", detail: "Bills, envelopes, and savings goals are not limited." },
   { name: "CSV report", detail: "A copyable list of bills, spends, and cash." },
 ];

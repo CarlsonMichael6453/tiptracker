@@ -50,7 +50,7 @@ describe("insights templates", () => {
     });
     expect(lines.map((line) => line.id)).toEqual(["week-recap"]);
     expect(lines[0]?.text).toBe(
-      "This week: 4 shifts, 23 hours, $742.00 take-home, $32.26 an hour. Day and meal rankings need several of the same kind of shift. Open Month or All time once they’re logged.",
+      "This week: 4 shifts, 23 hours, $742.00 before withholding, $32.26 an hour. Day and meal rankings need several of the same kind of shift. Open Month or All time once they’re logged.",
     );
   });
 

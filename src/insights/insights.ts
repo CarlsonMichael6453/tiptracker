@@ -165,7 +165,7 @@ export function buildInsights(req: InsightRequest): InsightLine[] {
 function weekRecap(req: InsightRequest, explain: boolean): InsightLine {
   const totals = agg(req.shifts);
   const hourly = totals.realHourly == null ? "—" : rate(totals.realHourly);
-  const lead = `${cap(req.rangePhrase)}: ${plural(totals.count, "shift", "shifts")}, ${formatHoursPhrase(totals.minutes)}, ${formatMoney(totals.takeHome)} take-home, ${hourly}.`;
+  const lead = `${cap(req.rangePhrase)}: ${plural(totals.count, "shift", "shifts")}, ${formatHoursPhrase(totals.minutes)}, ${formatMoney(totals.takeHome)} before withholding, ${hourly}.`;
   if (!explain) return { id: "week-recap-short", text: lead };
   return {
     id: "week-recap",

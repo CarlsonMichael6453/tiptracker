@@ -69,10 +69,13 @@ describe("Pro prices", () => {
     expect(hits).toEqual([]);
   });
 
-  test("with no checkout, Pro is open and its screen says so next to the prices", () => {
+  test("the open build has no price, trial offer or checkout button", () => {
     const screen = fs.readFileSync("app/pro.tsx", "utf8");
     expect(screen).toContain("PRO_OPEN_NOTE");
-    expect(PRO_OPEN_NOTE).toBe("Checkout isn’t open yet, so every Pro tool is free to use until it is.");
+    expect(PRO_OPEN_NOTE).toContain("Every Pro tool is free in this version");
+    const open = screen.slice(screen.indexOf("function OpenPro"), screen.indexOf("function PlanPicker"));
+    expect(open).toContain("PRO_OPEN_NOTE");
+    expect(open).not.toMatch(/PLANS|item.price|trialOffer|planButtonLabel|PRO_PRICES/);
   });
 });
 

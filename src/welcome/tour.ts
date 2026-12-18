@@ -15,7 +15,7 @@ export const TOUR_STEPS: TourStep[] = [
     target: "log-shift",
     href: "/(tabs)",
     title: "Log a shift",
-    body: "This is where a shift starts. Hours, wage, tips, and tip-out. Take-home updates while you type.",
+    body: "This is where a shift starts. Hours, wage, tips, and tip-out. Earnings before withholding update while you type.",
   },
   {
     id: "mark",

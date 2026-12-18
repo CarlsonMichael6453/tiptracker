@@ -14,10 +14,11 @@ import { useTheme } from "./theme";
 
 /** Hands the person a backup file and records the date. Returns what to tell them, or null if they backed out. */
 async function saveBackupFile(db: AppDatabase): Promise<string | null> {
-  const result = await shareOrDownload(await exportBackup(db), backupFilename(), "application/json;charset=utf-8");
+  const today = todayCivil();
+  const result = await shareOrDownload(await exportBackup(db, today), backupFilename(), "application/json;charset=utf-8");
   if (result !== "shared" && result !== "downloaded") return null;
-  await markBackedUp(db, todayCivil());
-  return result === "shared" ? "Backup saved. Keep it somewhere other than this phone, like Files or your email." : "Backup downloaded.";
+  await markBackedUp(db, today);
+  return result === "shared" ? "Backup saved. Keep a private copy outside this app." : "Backup downloaded.";
 }
 
 let moveCheck: Promise<MoveAction> | null = null;
@@ -107,7 +108,7 @@ export function MovedNotice({ db }: { db: AppDatabase }) {
     <Card style={{ borderColor: palette.accent, borderWidth: 2 }}>
       <Text style={{ color: palette.text, fontSize: 18, fontWeight: "800" }}>Apron Pocket has a new address</Text>
       <Muted>This Home Screen app still has your shifts, but it won’t get updates. To bring everything over:</Muted>
-      <Muted>1. Save a backup here.</Muted>
+      <Muted>1. Save a backup here. The unencrypted file can include all profiles and pay-stub photos. Keep it private.</Muted>
       <Muted>
         2. In Safari, go to{" "}
         <Text selectable style={{ color: palette.text, fontWeight: "700" }}>
@@ -192,6 +193,7 @@ export function BackupNudge({ db, hasShifts, refreshKey }: { db: AppDatabase; ha
     <Card>
       <Text style={{ color: palette.text, fontSize: 16, fontWeight: "700" }}>Back up your shifts</Text>
       <Muted>{line}</Muted>
+      <Muted>The unencrypted file includes every profile and any saved pay-stub photos. Keep it private.</Muted>
       <View>
         <Button label="Save a backup" kind="secondary" onPress={() => void backUp()} />
       </View>

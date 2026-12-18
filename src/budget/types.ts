@@ -28,6 +28,8 @@ export type BudgetLedger = {
   floorCents: number;
   taxBps: number;
   bufferCents: number;
+  /** Positive when set aside, negative when drawn. Optional for existing ledgers. */
+  bufferTransfer?: { weekStart: string; cents: number };
   reminders: boolean;
   bills: BudgetBill[];
   envelopes: BudgetEnvelope[];

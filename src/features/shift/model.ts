@@ -94,6 +94,14 @@ export function newShiftDraft(
   return options.hoursMode ? { ...draft, hoursMode: options.hoursMode } : draft;
 }
 
+/** Repeat the setup only. Use today's role defaults, never a previous night's money or times. */
+export function repeatShiftDraft(profile: Profile, roles: Role[], previous: ShiftRecord, now = new Date()): ShiftDraft | null {
+  const role = roles.find((item) => item.id === previous.roleId && item.profileId === profile.id);
+  if (!role || profile.id !== previous.profileId) return null;
+  const draft = applyRole(blankDraft(defaultShiftDate(now)), role, profile, { copySaved: true });
+  return { ...draft, hoursMode: previous.hoursMode, tipsMode: previous.tipsMode };
+}
+
 export function draftFromShift(shift: ShiftRecord): ShiftDraft {
   const draft = blankDraft(shift.shiftDate);
   draft.roleId = shift.roleId;

@@ -61,6 +61,18 @@ export async function createPayStub(db: AppDatabase, input: PayStubWrite): Promi
   return stub.id;
 }
 
+/** Remove only the attachment. Keep all of the reviewed payroll numbers. */
+export async function removeStubPhoto(db: AppDatabase, id: string): Promise<void> {
+  if (isWebDatabase(db)) {
+    await db.update((state) => {
+      const saved = state.payStubs?.find((stub) => stub.id === id);
+      if (saved) saved.photoDataUrl = null;
+    });
+    return;
+  }
+  await db.runAsync("UPDATE pay_stub SET photo_data_url = NULL WHERE id = ?", id);
+}
+
 export async function deletePayStub(db: AppDatabase, id: string): Promise<void> {
   if (isWebDatabase(db)) {
     await db.update((state) => {

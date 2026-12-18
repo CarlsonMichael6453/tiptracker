@@ -1,8 +1,7 @@
 import { Platform } from "react-native";
 
 /**
- * Browser-only helpers for the GitHub Pages copy. Every function is a safe no-op
- * on phones and in browsers that lack the feature.
+ * Browser storage helpers and file sharing for web and native builds.
  */
 
 type BrowserNavigator = {
@@ -49,14 +48,32 @@ export function requestPersistentStorage(): void {
     .catch(() => false);
 }
 
-export type SaveFileResult = "shared" | "downloaded" | "cancelled" | "unavailable";
+export type SaveFileResult = "shared" | "downloaded" | "opened" | "cancelled" | "unavailable";
 
 /**
  * Hands a text file to the person. On a phone the share sheet comes up (Save to Files,
  * Mail, AirDrop), which also works in the Home Screen app. Elsewhere, or if sharing is
- * refused, the file downloads. Returns "unavailable" on phones' native builds.
+ * refused, the file downloads. On native builds, opening the sheet does not prove that a file was saved.
  */
 export async function shareOrDownload(text: string, filename: string, mime: string): Promise<SaveFileResult> {
+  if (Platform.OS !== "web") {
+    try {
+      const Sharing = await import("expo-sharing");
+      if (!(await Sharing.isAvailableAsync())) return "unavailable";
+      const { File, Paths } = await import("expo-file-system");
+      const exported = new File(Paths.cache, filename);
+      try {
+        exported.create({ overwrite: true });
+        await exported.write(text);
+        await Sharing.shareAsync(exported.uri, { mimeType: mime.split(";")[0], dialogTitle: filename });
+        return "opened";
+      } finally {
+        if (exported.exists) exported.delete();
+      }
+    } catch {
+      return "unavailable";
+    }
+  }
   const nav = browserNavigator();
   if (!nav || typeof document === "undefined") return "unavailable";
   const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;

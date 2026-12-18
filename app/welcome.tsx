@@ -18,7 +18,7 @@ export default function Welcome() {
     <Screen narrow>
       <Title>Welcome</Title>
       <Text style={{ color: palette.text, fontSize: 18, lineHeight: 26 }}>
-        Apron Pocket is a private record of your shifts, tips, and take-home. It stays on this device.
+        Apron Pocket is a private record of your shifts, tips, and earnings before withholding. It stays on this device.
       </Text>
       <Text style={{ color: palette.text, fontSize: 18, lineHeight: 26 }}>
         No tips to track? The Budget tab works on its own.

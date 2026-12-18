@@ -11,7 +11,7 @@ export type DurationParse =
  * "6.5" → 390. "6" + "30" → 390. "24" → 1440. "0" is a zero, not a blank.
  */
 export function parseDurationInput(hoursText: string, minutesText: string): DurationParse {
-  const hours = hoursText.trim();
+  const hours = hoursText.trim().replace(",", ".");
   const minutes = minutesText.trim();
   if (hours === "" && minutes === "") return { ok: false, problem: "blank" };
 

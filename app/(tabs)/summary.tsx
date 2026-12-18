@@ -104,7 +104,7 @@ export default function Summary() {
           <Row label="Tips" value={formatMoney(totals.tipsCents)} />
           <Row label="Tip-out" value={formatMoney(totals.tipOutCents)} />
           <Row label="Net tips" value={formatMoney(totals.netTipsCents)} />
-          <Row label="Take-home" value={formatMoney(totals.takeHomeCents)} strong />
+          <Row label="Earnings before withholding" value={formatMoney(totals.takeHomeCents)} strong />
           <Row label="Real hourly" value={formatRate(totals.realHourlyCents)} />
           <Row label="Tips per hour" value={formatRate(totals.tipsPerHourCents)} />
           <Text style={{ color: palette.faint, fontSize: 13 }}>Real hourly = (wages + tips − tip-outs) ÷ hours. Tips per hour is net tips, after tip-out.</Text>

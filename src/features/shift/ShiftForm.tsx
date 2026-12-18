@@ -285,7 +285,7 @@ export function ShiftForm({
             <View style={{ backgroundColor: palette.cardAlt, borderRadius: 12, padding: 12 }}>
               <Text style={{ color: palette.accent, fontSize: 16, fontWeight: "700" }}>{preview}</Text>
             </View>
-            <Muted>How was tip-out paid? This splits cash tonight from the paycheck. It doesn’t change take-home.</Muted>
+            <Muted>How was tip-out paid? This splits cash tonight from the paycheck. It doesn’t change total earnings before tax.</Muted>
             <Chips
               value={draft.settlement}
               onChange={(settlement) => patch({ settlement: settlement as "cash" | "paycheck", settlementTouched: true })}
@@ -463,7 +463,7 @@ function LiveFooter({
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" }}>
         <View>
-          <Text style={{ color: palette.faint, fontSize: 12 }}>Take-home</Text>
+          <Text style={{ color: palette.faint, fontSize: 12 }}>Before tax</Text>
           <Text style={{ color: palette.accent, fontSize: 28, fontWeight: "800" }}>{live.takeHomeLabel}</Text>
         </View>
         <Text style={{ color: palette.text, fontSize: 16, fontWeight: "700" }}>{live.hourlyLabel}</Text>
